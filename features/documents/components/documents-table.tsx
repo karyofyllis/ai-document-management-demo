@@ -95,6 +95,11 @@ export function DocumentsTable({
               <TableCell className="tabular-nums">{d.sizeLabel}</TableCell>
               <TableCell>
                 <Badge variant={d.statusVariant}>{d.statusLabel}</Badge>
+                {d.errorMessage && (
+                  <p className="mt-1 max-w-56 text-xs whitespace-normal text-destructive">
+                    {d.errorMessage}
+                  </p>
+                )}
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {d.uploadedLabel}

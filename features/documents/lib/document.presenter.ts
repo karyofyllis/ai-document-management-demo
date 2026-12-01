@@ -56,6 +56,7 @@ export const DocumentPresenter = {
     status: document.status,
     statusLabel: STATUS_LABELS[document.status],
     statusVariant: STATUS_VARIANTS[document.status],
+    errorMessage: document.status === "failed" ? document.error : null,
     uploadedLabel: dateFormat.format(document.createdAt),
   }),
 }

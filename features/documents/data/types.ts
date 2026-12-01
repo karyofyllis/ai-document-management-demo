@@ -11,6 +11,7 @@ export type TDocumentRow = {
   status: TDocumentStatus
   statusLabel: string
   statusVariant: TStatusBadgeVariant
+  errorMessage: string | null
   uploadedLabel: string
 }
 
