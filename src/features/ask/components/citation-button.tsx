@@ -28,6 +28,19 @@ export function CitationButton({
   // The model cited a number that was not in the sources
   if (!citation) return <span className="text-muted-foreground">[{n}]</span>
 
+  if (!citation.available) {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={<span className="text-muted-foreground tabular-nums" />}
+        >
+          [{n}]
+        </TooltipTrigger>
+        <TooltipContent>{citation.label}</TooltipContent>
+      </Tooltip>
+    )
+  }
+
   return (
     <Tooltip>
       <TooltipTrigger

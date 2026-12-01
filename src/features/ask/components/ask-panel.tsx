@@ -8,6 +8,7 @@ import {
   StopIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
+import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -27,7 +28,7 @@ import {
 } from "@/components/ui/input-group"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { AskMessage } from "@/features/ask/components/ask-message"
-import { TCitation } from "@/features/ask/data/types"
+import { TAskMessage, TCitation } from "@/features/ask/data/types"
 import { useAskChat } from "@/features/ask/hooks/use-ask-chat"
 import { useOpenCitationMutation } from "@/features/ask/hooks/use-open-citation-mutation"
 
@@ -40,15 +41,24 @@ const viewportOf = (el: HTMLElement | null) =>
 
 export interface IAskPanelProps {
   workspaceId: string
+  conversationId: string
+  initialMessages: TAskMessage[]
 }
 
-export function AskPanel({ workspaceId }: IAskPanelProps) {
+export function AskPanel({
+  workspaceId,
+  conversationId,
+  initialMessages,
+}: IAskPanelProps) {
+  const router = useRouter()
   const [question, setQuestion] = useState("")
   const endRef = useRef<HTMLDivElement>(null)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const isPinnedRef = useRef(true)
-  const { messages, inProgress, errorMessage, ask, retry, stop, clear } =
-    useAskChat(workspaceId)
+  const { messages, inProgress, errorMessage, ask, retry, stop } = useAskChat(
+    workspaceId,
+    conversationId,
+    initialMessages
+  )
   const openMutation = useOpenCitationMutation(workspaceId)
 
   const canSend = !inProgress && question.trim().length > 0
@@ -62,6 +72,15 @@ export function AskPanel({ workspaceId }: IAskPanelProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSend) return
+
+    // A new chat gets its own URL without remounting, so the stream keeps going
+    if (!hasMessages) {
+      window.history.replaceState(
+        null,
+        "",
+        `/w/${workspaceId}/ask/${conversationId}`
+      )
+    }
 
     isPinnedRef.current = true
     ask(question.trim())
@@ -77,9 +96,7 @@ export function AskPanel({ workspaceId }: IAskPanelProps) {
   }
 
   const handleNewChat = () => {
-    clear()
-    setQuestion("")
-    textareaRef.current?.focus()
+    router.push(`/w/${workspaceId}/ask`)
   }
 
   const handleOpenCitation = (citation: TCitation) => {
@@ -170,7 +187,6 @@ export function AskPanel({ workspaceId }: IAskPanelProps) {
       <form className="mx-auto w-full max-w-3xl" onSubmit={handleSubmit}>
         <InputGroup>
           <InputGroupTextarea
-            ref={textareaRef}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={handleKeyDown}

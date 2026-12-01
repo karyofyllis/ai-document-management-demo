@@ -4,6 +4,7 @@ import {
   CheckIcon,
   CopyIcon,
   FileTextIcon,
+  FileXIcon,
   SparkleIcon,
 } from "@phosphor-icons/react"
 import { useState } from "react"
@@ -34,6 +35,8 @@ export function AskMessage({
   const segments = AskPresenter.toSegments(message)
   const sources = AskPresenter.citedSources(message)
   const isNotFound = !isStreaming && AskPresenter.isNotFound(message)
+  const isStopped = !isStreaming && AskPresenter.isStopped(message)
+  const isInterrupted = !isStreaming && AskPresenter.isInterrupted(message)
 
   const isOpening = (citation: TCitation) =>
     openingDocumentId === citation.documentId
@@ -102,6 +105,14 @@ export function AskMessage({
           </p>
         )}
 
+        {isStopped && <p className="text-xs text-muted-foreground">Stopped</p>}
+
+        {isInterrupted && (
+          <p className="text-xs text-muted-foreground">
+            This answer was interrupted. Ask again for a full answer.
+          </p>
+        )}
+
         {!isStreaming && sources.length > 0 && (
           <div className="flex flex-col gap-1 rounded-lg border p-1">
             <span className="px-2 pt-1 text-xs font-medium text-muted-foreground">
@@ -113,13 +124,14 @@ export function AskMessage({
                 variant="ghost"
                 size="sm"
                 className="justify-start"
-                disabled={isOpening(c)}
+                disabled={!c.available || isOpening(c)}
                 onClick={() => onOpenCitation(c)}
               >
                 <span className="w-5 text-muted-foreground tabular-nums">
                   {c.n}
                 </span>
-                <FileTextIcon />
+                {c.available && <FileTextIcon />}
+                {!c.available && <FileXIcon />}
                 <span className="truncate">{c.title}</span>
                 {c.page !== null && (
                   <Badge variant="secondary" className="ml-auto tabular-nums">

@@ -31,6 +31,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import { RecentChats } from "@/features/ask/components/recent-chats"
 import { useSignOut } from "@/features/auth/hooks/use-sign-out"
 import { TWorkspaceOption } from "@/features/workspaces/data/types"
 
@@ -58,6 +59,11 @@ export function WorkspaceSidebar({
       icon: UsersIcon,
     },
   ]
+
+  // Sections own their sub-pages, e.g. a saved chat under Ask
+  const isActive = (href: string) =>
+    pathname === href ||
+    (href !== `/w/${workspaceId}` && pathname.startsWith(`${href}/`))
 
   return (
     <Sidebar>
@@ -105,7 +111,7 @@ export function WorkspaceSidebar({
               {navItems.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
-                    isActive={pathname === item.href}
+                    isActive={isActive(item.href)}
                     render={<Link href={item.href} />}
                   >
                     <item.icon />
@@ -116,6 +122,8 @@ export function WorkspaceSidebar({
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <RecentChats workspaceId={workspaceId} />
       </SidebarContent>
 
       <SidebarFooter>
