@@ -1,0 +1,206 @@
+import { sql } from "drizzle-orm"
+import {
+  bigint,
+  customType,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  vector,
+} from "drizzle-orm/pg-core"
+import { organization, user } from "./auth-schema"
+
+export * from "./auth-schema"
+
+// Must match EMBEDDING_DIMENSIONS in core/env.ts
+export const EMBEDDING_DIMENSIONS = 1536
+
+const tsvector = customType<{ data: string }>({
+  dataType() {
+    return "tsvector"
+  },
+})
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+}
+
+export const documentVisibility = pgEnum("document_visibility", [
+  "workspace",
+  "restricted",
+])
+
+export const documentStatus = pgEnum("document_status", [
+  "uploaded",
+  "extracting",
+  "embedding",
+  "ready",
+  "failed",
+])
+
+export const permissionSubjectType = pgEnum("permission_subject_type", [
+  "user",
+  "role",
+])
+
+export const permissionAccess = pgEnum("permission_access", ["read", "manage"])
+
+export const llmUsageKind = pgEnum("llm_usage_kind", ["embed", "chat"])
+
+export const documents = pgTable(
+  "documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    uploadedBy: text("uploaded_by")
+      .notNull()
+      .references(() => user.id),
+    title: text("title").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    sha256: text("sha256").notNull(),
+    r2Key: text("r2_key").notNull(),
+    visibility: documentVisibility("visibility").default("workspace").notNull(),
+    status: documentStatus("status").default("uploaded").notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    error: text("error"),
+    pageCount: integer("page_count"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("documents_workspace_sha256_uidx").on(t.workspaceId, t.sha256),
+    index("documents_workspace_status_updated_idx").on(
+      t.workspaceId,
+      t.status,
+      t.updatedAt
+    ),
+  ]
+)
+
+export const documentPermissions = pgTable(
+  "document_permissions",
+  {
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    subjectType: permissionSubjectType("subject_type").notNull(),
+    // user id or role name, depending on subject_type
+    subjectId: text("subject_id").notNull(),
+    access: permissionAccess("access").default("read").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.documentId, t.subjectType, t.subjectId] }),
+    index("document_permissions_subject_idx").on(t.subjectType, t.subjectId),
+  ]
+)
+
+export const uploadRequests = pgTable(
+  "upload_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    idempotencyKey: text("idempotency_key").notNull(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("upload_requests_user_key_uidx").on(t.userId, t.idempotencyKey),
+  ]
+)
+
+export const chunks = pgTable(
+  "chunks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    ordinal: integer("ordinal").notNull(),
+    page: integer("page"),
+    content: text("content").notNull(),
+    tokenCount: integer("token_count").notNull(),
+    embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }),
+    // 'simple' config: content is mixed English + Greek
+    tsv: tsvector("tsv").generatedAlwaysAs(sql`to_tsvector('simple', content)`),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("chunks_document_ordinal_uidx").on(t.documentId, t.ordinal),
+    index("chunks_embedding_hnsw_idx").using(
+      "hnsw",
+      t.embedding.op("vector_cosine_ops")
+    ),
+    index("chunks_tsv_gin_idx").using("gin", t.tsv),
+    index("chunks_workspace_document_idx").on(t.workspaceId, t.documentId),
+  ]
+)
+
+export const llmUsage = pgTable(
+  "llm_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    // null for worker-side embedding calls
+    userId: text("user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    kind: llmUsageKind("kind").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").default(0).notNull(),
+    outputTokens: integer("output_tokens").default(0).notNull(),
+    costUsd: numeric("cost_usd", { precision: 12, scale: 6 })
+      .default("0")
+      .notNull(),
+    latencyMs: integer("latency_ms").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("llm_usage_workspace_created_idx").on(t.workspaceId, t.createdAt),
+  ]
+)
+
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    action: text("action").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id"),
+    meta: jsonb("meta").$type<Record<string, unknown>>(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("audit_log_workspace_created_idx").on(t.workspaceId, t.createdAt),
+  ]
+)

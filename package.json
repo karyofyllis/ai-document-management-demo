@@ -9,7 +9,12 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "worker": "bun --env-file=.env.local worker/index.ts",
+    "db:generate": "bun --env-file=.env.local --bun drizzle-kit generate",
+    "db:migrate": "bun --env-file=.env.local --bun drizzle-kit migrate",
+    "test": "vitest run",
+    "evals": "bun --env-file=.env.local evals/index.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.112",
