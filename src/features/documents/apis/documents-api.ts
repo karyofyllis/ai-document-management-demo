@@ -1,7 +1,8 @@
 import { apiRequest } from "@/lib/api-client"
 import { TDocumentStatus } from "@/domain/documents/entities/document.entity"
-import { TDocumentRow } from "@/features/documents/data/types"
+import { TDocumentRow, TDocumentSharing } from "@/features/documents/data/types"
 import { TRequestUploadValues } from "@/features/documents/schemas/request-upload.schema"
+import { TShareDocumentValues } from "@/features/documents/schemas/share-document.schema"
 
 export type TPresignedUpload = {
   url: string
@@ -58,5 +59,20 @@ export const DocumentsApi = {
   downloadUrl: (workspaceId: string, documentId: string) =>
     apiRequest<TDownloadUrlResponse>(
       `/api/workspaces/${workspaceId}/documents/${documentId}/download`
+    ),
+
+  sharing: (workspaceId: string, documentId: string) =>
+    apiRequest<TDocumentSharing>(
+      `/api/workspaces/${workspaceId}/documents/${documentId}/sharing`
+    ),
+
+  updateSharing: (
+    workspaceId: string,
+    documentId: string,
+    input: TShareDocumentValues
+  ) =>
+    apiRequest<null>(
+      `/api/workspaces/${workspaceId}/documents/${documentId}/sharing`,
+      { method: "PUT", body: JSON.stringify(input) }
     ),
 }

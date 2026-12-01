@@ -1,9 +1,17 @@
 import {
-  IDocument,
-  TDocumentStatus,
-} from "@/domain/documents/entities/document.entity"
+  IDocumentGrant,
+  IReadableDocument,
+} from "@/domain/documents/entities/document-access.entity"
+import { TDocumentStatus } from "@/domain/documents/entities/document.entity"
+import {
+  isWorkspaceRole,
+  TWorkspaceRole,
+} from "@/domain/workspaces/entities/member.entity"
 import {
   TDocumentRow,
+  TGrantRow,
+  TShareMember,
+  TShareOption,
   TStatusBadgeVariant,
 } from "@/features/documents/data/types"
 
@@ -33,6 +41,16 @@ const TYPE_LABELS: Record<string, string> = {
   "image/webp": "WebP",
 }
 
+const ROLE_GRANT_LABELS: Record<TWorkspaceRole, string> = {
+  owner: "Owners",
+  admin: "Admins and above",
+  member: "Members and above",
+  viewer: "Everyone in the workspace",
+}
+
+// Owners and admins already see every document
+const SHAREABLE_ROLES: TWorkspaceRole[] = ["member", "viewer"]
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -48,7 +66,7 @@ const formatSize = (bytes: number) => {
 export const DocumentPresenter = {
   formatSize,
 
-  toRow: (document: IDocument): TDocumentRow => ({
+  toRow: (document: IReadableDocument): TDocumentRow => ({
     id: document.id,
     title: document.title,
     typeLabel: TYPE_LABELS[document.mimeType] ?? "File",
@@ -58,5 +76,50 @@ export const DocumentPresenter = {
     statusVariant: STATUS_VARIANTS[document.status],
     errorMessage: document.status === "failed" ? document.error : null,
     uploadedLabel: dateFormat.format(document.createdAt),
+    visibility: document.visibility,
+    isRestricted: document.visibility === "restricted",
+    canShare: document.canManage,
   }),
+
+  // UI hint only: UpdateDocumentSharing validates every grant
+  toPersonOptions: (
+    members: TShareMember[],
+    grants: IDocumentGrant[],
+    uploadedBy: string
+  ): TShareOption[] =>
+    members
+      .filter(
+        (m) =>
+          m.userId !== uploadedBy &&
+          (m.role === "member" || m.role === "viewer") &&
+          !grants.some(
+            (g) => g.subjectType === "user" && g.subjectId === m.userId
+          )
+      )
+      .map((m) => ({ value: m.userId, label: `${m.name} (${m.email})` })),
+
+  toRoleOptions: (grants: IDocumentGrant[]): TShareOption[] =>
+    SHAREABLE_ROLES.filter(
+      (r) => !grants.some((g) => g.subjectType === "role" && g.subjectId === r)
+    ).map((r) => ({ value: r, label: ROLE_GRANT_LABELS[r] })),
+
+  toGrantRow: (grant: IDocumentGrant, members: TShareMember[]): TGrantRow => {
+    if (grant.subjectType === "role") {
+      return {
+        label: isWorkspaceRole(grant.subjectId)
+          ? ROLE_GRANT_LABELS[grant.subjectId]
+          : grant.subjectId,
+        description: "Role",
+        access: grant.access,
+      }
+    }
+
+    const member = members.find((m) => m.userId === grant.subjectId)
+
+    return {
+      label: member?.name ?? "Former member",
+      description: member?.email ?? "No longer in this workspace",
+      access: grant.access,
+    }
+  },
 }

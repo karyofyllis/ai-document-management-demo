@@ -1,9 +1,22 @@
 "use client"
 
-import { DownloadSimpleIcon, FilesIcon } from "@phosphor-icons/react"
+import {
+  DotsThreeIcon,
+  DownloadSimpleIcon,
+  FilesIcon,
+  LockSimpleIcon,
+  ShareNetworkIcon,
+} from "@phosphor-icons/react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -19,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ShareDocumentDialog } from "@/features/documents/components/share-document-dialog"
 import { TDocumentRow } from "@/features/documents/data/types"
 import { useDocumentsQuery } from "@/features/documents/hooks/use-documents-query"
 import { useDownloadDocumentMutation } from "@/features/documents/hooks/use-download-document-mutation"
@@ -32,6 +46,9 @@ export function DocumentsTable({
   workspaceId,
   initialDocuments,
 }: IDocumentsTableProps) {
+  const [sharingDocument, setSharingDocument] = useState<TDocumentRow | null>(
+    null
+  )
   const { data: documents, isError } = useDocumentsQuery(
     workspaceId,
     initialDocuments
@@ -88,8 +105,16 @@ export function DocumentsTable({
         <TableBody>
           {documents.map((d) => (
             <TableRow key={d.id}>
-              <TableCell className="max-w-80 truncate font-medium">
-                {d.title}
+              <TableCell className="max-w-80">
+                <div className="flex items-center gap-2">
+                  <span className="truncate font-medium">{d.title}</span>
+                  {d.isRestricted && (
+                    <Badge variant="outline">
+                      <LockSimpleIcon />
+                      Restricted
+                    </Badge>
+                  )}
+                </div>
               </TableCell>
               <TableCell>{d.typeLabel}</TableCell>
               <TableCell className="tabular-nums">{d.sizeLabel}</TableCell>
@@ -105,20 +130,45 @@ export function DocumentsTable({
                 {d.uploadedLabel}
               </TableCell>
               <TableCell>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Download ${d.title}`}
-                  disabled={downloadingId === d.id}
-                  onClick={() => handleDownload(d.id)}
-                >
-                  <DownloadSimpleIcon />
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Actions for ${d.title}`}
+                      />
+                    }
+                  >
+                    <DotsThreeIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      disabled={downloadingId === d.id}
+                      onClick={() => handleDownload(d.id)}
+                    >
+                      <DownloadSimpleIcon />
+                      Download
+                    </DropdownMenuItem>
+                    {d.canShare && (
+                      <DropdownMenuItem onClick={() => setSharingDocument(d)}>
+                        <ShareNetworkIcon />
+                        Share
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+
+      <ShareDocumentDialog
+        workspaceId={workspaceId}
+        document={sharingDocument}
+        onClose={() => setSharingDocument(null)}
+      />
     </div>
   )
 }

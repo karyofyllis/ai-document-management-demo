@@ -15,6 +15,10 @@ export type TAcceptInvitationResponse = {
   workspaceId: string
 }
 
+export type TListMembersResponse = {
+  members: { userId: string; name: string; email: string; role: string }[]
+}
+
 export const WorkspacesApi = {
   create: (input: TCreateWorkspaceFormValues) =>
     apiRequest<TCreateWorkspaceResponse>("/api/workspaces", {
@@ -27,6 +31,9 @@ export const WorkspacesApi = {
       `/api/workspaces/${workspaceId}/invitations`,
       { method: "POST", body: JSON.stringify(input) }
     ),
+
+  members: (workspaceId: string) =>
+    apiRequest<TListMembersResponse>(`/api/workspaces/${workspaceId}/members`),
 
   acceptInvitation: (invitationId: string) =>
     apiRequest<TAcceptInvitationResponse>(
