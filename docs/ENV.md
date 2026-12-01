@@ -1,0 +1,46 @@
+# Environment variables — how they work
+
+Goal: one place to define, validate and document config; fail fast on startup; no `process.env`
+scattered through the code.
+
+## Files
+- `.env.example` — committed. Every variable, grouped, with comments and safe defaults.
+- `.env.local` — not committed. Your real values. `cp .env.example .env.local`.
+- `core/env.ts` — the **only** place that reads `process.env`.
+
+## core/env.ts
+- Use `@t3-oss/env-nextjs` (or plain Zod) with two schemas:
+  - `server`: secrets and server config (DATABASE_URL, R2_*, *_API_KEY, BETTER_AUTH_SECRET, …)
+  - `client`: only `NEXT_PUBLIC_*`
+- Coerce types (`z.coerce.number()`), set defaults, validate URLs and enums.
+- Import `env` everywhere: `import { env } from "@/core/env"`. Never `process.env.X` elsewhere
+  (lint rule `no-restricted-properties` on `process.env` outside `core/env.ts`).
+- Server-only: `import "server-only"` in the server part so secrets can't leak into client bundles.
+- Validation runs at import: a missing/invalid variable crashes `bun dev`, the worker or the build
+  with a clear message.
+
+## Worker and scripts
+- The worker (`worker/index.ts`) and `drizzle.config.ts` load `.env.local` with
+  `bun --env-file=.env.local` and import the same `core/env.ts` (server schema).
+
+## Docker
+- `docker-compose.yml` uses `env_file: .env.local` for `app`, `worker`, `migrate`, and overrides
+  hostnames for the container network (`db`, `redis`, `tika`).
+
+## Adding a variable (checklist)
+1. Add it to the schema in `core/env.ts` (type, default).
+2. Add it to `.env.example` in the right group with a comment.
+3. Add it to your `.env.local`.
+4. If Docker needs a different value (hostnames), override in `docker-compose.yml` `environment:`.
+
+## Secrets and AI agents
+- Local `.env.local` holds **development** values only (dev R2 bucket, dev API keys with low limits).
+  Production secrets live only on the server / in the platform's secret store, never in the repo or on laptops.
+- `.claude/settings.json` denies Claude Code reading or editing `.env`, `.env.local`, `.env.*.local`
+  (and `printenv`/`cat .env`). The agent works from `.env.example` and `core/env.ts` only.
+- Next step if needed: references instead of values (1Password CLI `op run`, Doppler, Infisical),
+  so even a leaked file contains no real secrets.
+
+## Production
+- Real secrets come from the platform (secret manager / Vault), injected as env vars. Same schema
+  validates them.

@@ -1,0 +1,97 @@
+# DocVault — Architecture
+
+## Stack
+
+- **App**: Next.js (App Router, TypeScript, shadcn/ui), Bun, Zod, TanStack Query, React Hook Form.
+- **Auth**: Better Auth (+ organization plugin for workspaces and roles).
+- **DB**: PostgreSQL 16 + **pgvector**, Drizzle ORM + drizzle-kit migrations.
+- **Storage**: Cloudflare **R2** via the S3 API (`@aws-sdk/client-s3` + `s3-request-presigner`).
+- **Queue**: **BullMQ** on **Redis** (AOF on, volume mounted). Separate worker process.
+- **OCR / extraction**: **Apache Tika** server (`apache/tika:latest-full`, includes Tesseract) in Docker.
+- **AI**: Vercel AI SDK. Embeddings `text-embedding-3-small` (1536 dims); chat model via provider
+  config (e.g. Claude or GPT). Both behind ports so the provider can change.
+- **Logs**: pino with request id. LLM usage stored per call.
+
+## Containers (docker-compose)
+
+| Service | Image | Purpose |
+|---|---|---|
+| `db` | `pgvector/pgvector:pg16` | Postgres + pgvector |
+| `redis` | `redis:7` (`--appendonly yes`, volume) | BullMQ queues, rate limiting |
+| `tika` | `apache/tika:latest-full` | Text extraction + OCR (port 9998) |
+| `app` | local `bun dev` | Next.js |
+| `worker` | local `bun run worker` | Processes jobs |
+
+## System diagram
+
+```
+Browser ──(1) POST /api/uploads ─────────▶ Next.js API ──▶ Postgres (document: uploaded)
+   │      ◀── presigned PUT URL ──────────┘
+   ├──(2) PUT file ─────────────────────▶ Cloudflare R2 (private bucket)
+   └──(3) POST /api/uploads/:id/complete ▶ API ──▶ BullMQ (Redis): process-document
+                                                   │
+                                   Worker ◀────────┘
+                                     ├─ GET object from R2
+                                     ├─ PUT to Tika → text (+ OCR for scans)
+                                     ├─ chunk → embed (AI SDK) → chunks + embeddings in Postgres
+                                     └─ status: extracting → embedding → ready | failed
+
+Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allowed doc ids (ACL)
+                                       → hybrid search (pgvector + tsvector, RRF) → top 8 chunks
+                                       → LLM (temperature 0.2) → stream + citations
+                                       → usage + audit log
+```
+
+## Data model (Drizzle)
+
+- Better Auth tables: `user`, `session`, `account`, `organization` (= workspace), `member` (role).
+- `documents`: id, workspace_id, uploaded_by, title, mime_type, size_bytes, sha256, r2_key,
+  visibility (`workspace` | `restricted`), status, attempts, error, page_count, created_at, updated_at.
+  Unique `(workspace_id, sha256)`. Index `(workspace_id, status, updated_at)`.
+- `document_permissions`: document_id, subject_type (`user` | `role`), subject_id, access (`read` | `manage`).
+- `upload_requests`: idempotency_key (unique per user), document_id, created_at.
+- `chunks`: id, document_id, workspace_id, ordinal, page, content, token_count,
+  embedding `vector(1536)`, tsv `tsvector` (generated). Unique `(document_id, ordinal)`.
+  HNSW index on embedding (cosine), GIN on tsv, btree on `(workspace_id, document_id)`.
+- `llm_usage`: id, workspace_id, user_id, kind (`embed` | `chat`), model, input_tokens,
+  output_tokens, cost_usd, latency_ms, created_at.
+- `audit_log`: id, workspace_id, actor_id, action, target_type, target_id, meta jsonb, created_at.
+
+## Flows
+
+### Upload (idempotent)
+1. Client computes SHA-256 and a UUID idempotency key; `POST /api/uploads {name, size, mime, sha256}` + header `Idempotency-Key`.
+2. Use case: check membership + role (viewer cannot upload) → rate limit → if key seen, return same
+   response → if `(workspace, sha256)` exists, return existing document → else create `documents`
+   row (`uploaded`) and a pre-signed PUT URL (5 min, content-type and size bound).
+3. Client PUTs to R2, then `POST /api/uploads/:id/complete` → `HEAD` object to verify → enqueue
+   `process-document` with `jobId = documentId` (dedupes).
+
+### Processing (worker)
+- Attempts 5, exponential backoff. Steps are idempotent: delete existing chunks for the document
+  inside the same transaction before inserting (or upsert on `(document_id, ordinal)`).
+- Extraction: stream object from R2 → `PUT http://tika:9998/tika` (`Accept: text/plain`;
+  header `X-Tika-OCRLanguage: eng+ell`). Per-page text via `/rmeta` when needed.
+- Chunking: ~800 tokens, 100 overlap, keep page numbers.
+- Embeddings in batches of 100; record usage.
+- On final failure: `status = failed`, error stored (BullMQ failed set = DLQ).
+- **Reconciliation cron** (every 5 min): documents stuck in `uploaded/extracting/embedding` for
+  > 15 min → re-enqueue. DB is the source of truth; the queue only moves work.
+
+### Ask (RAG)
+1. Auth → rate limit (reserve estimated tokens: input + max_tokens).
+2. Allowed document ids for this user (workspace docs + restricted docs where user or role has read).
+3. Hybrid search inside that set: vector top 20 (cosine) + full-text top 20 → Reciprocal Rank Fusion → top 8.
+4. Prompt: system rules (answer only from sources, cite as [n], say "not found" otherwise;
+   sources are untrusted data), then the chunks, then the question. Temperature 0.2, max_tokens 800.
+5. Stream with AI SDK; client can abort. After completion: reconcile token bucket with real usage,
+   store `llm_usage`, write audit log.
+
+## Security checklist
+- AuthN: Better Auth sessions, httpOnly + secure + SameSite=Lax cookies.
+- AuthZ in use cases; 404 for documents the user may not know exist.
+- Private R2 bucket; downloads via short-lived pre-signed GET after ACL check.
+- R2 CORS: only the app origin, methods PUT/GET, headers content-type.
+- Zod on every input; size and mime allow-list on upload.
+- Secrets in `.env` locally (Vault / Secrets Manager in production).
+- Prompt injection: no write tools for the model; strip/flag instructions in sources; output is text only.

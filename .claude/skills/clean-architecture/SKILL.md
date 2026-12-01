@@ -1,0 +1,58 @@
+---
+name: clean-architecture
+description: >-
+  Layering rules for DocVault (domain, infrastructure, core, features, app, worker).
+  Use when adding entities, use cases, repositories, gateways, API routes, query hooks
+  or wiring data flow.
+---
+
+# Clean Architecture — DocVault
+
+## Layer map (repo root, no src/)
+
+```
+domain/          # Entities, ports (repository/gateway interfaces), use cases. No React, no Drizzle, no SDKs.
+infrastructure/  # Port implementations: Drizzle repos, R2 gateway, Tika client, AI SDK models, Redis limiter
+core/            # Composition root (wiring ports → impls), env, auth helpers, logger, AppError
+features/        # UI only: components, presenters, *Api clients, TanStack Query hooks, form schemas
+app/             # Next.js routes. Thin. API routes: auth → Zod parse → use case → JSON/stream
+worker/          # BullMQ worker entry. Thin. Job → use case.
+db/              # Drizzle schema + migrations
+components/ui/   # shadcn primitives only
+```
+
+## Data flow
+
+- Server page: `page.tsx` → use case (via `core/container`) → presenter → feature component.
+- Client: hook → `features/*/apis/*-api.ts` → `/api/*` → use case.
+- Worker: job → use case. Same use cases, different entry points.
+
+## Rules
+
+- `domain` imports nothing from outer layers. `features` and `app` never import `infrastructure`.
+- Authorization and tenant checks live in **use cases** (`requireMember`, `AllowedDocuments`).
+- Every repository method that reads tenant data takes `workspaceId`.
+- Use cases receive dependencies through the constructor (ports). Wiring happens only in `core/container.ts`.
+- Errors: throw `AppError(code, status)`. Routes map to HTTP; never leak stack traces.
+
+## Naming
+
+| Artifact | Pattern | Example |
+|---|---|---|
+| Entity | `{name}.entity.ts` → `I{Name}` | `document.entity.ts` |
+| Port | `{name}.repository.ts` / `{name}.gateway.ts` | `storage.gateway.ts` |
+| Use case | `{verb}-{noun}.use-case.ts` → `{Verb}{Noun}` class | `request-upload.use-case.ts` |
+| Impl | `infrastructure/{context}/{name}.impl.ts` | `drizzle-document.repository.impl.ts` |
+| View model | `T*` in `features/*/data/types.ts` | `TDocumentRow` |
+| Presenter | `{context}.presenter.ts` | `DocumentPresenter` |
+| Client API | `features/*/apis/{context}-api.ts` | `DocumentsApi` |
+| Hooks | one per file, `use-{action}-{noun}-query.ts` / `-mutation.ts` | `use-documents-query.ts` |
+
+## New bounded context checklist
+
+- [ ] `domain/{ctx}/entities`, `domain/{ctx}/ports`, `domain/{ctx}/use-cases`
+- [ ] `infrastructure/{ctx}/*.impl.ts`
+- [ ] wire in `core/container.ts`
+- [ ] `app/api/{ctx}/route.ts` (Zod → use case)
+- [ ] `features/{ctx}/{apis,hooks,components,lib,data}`
+- [ ] Vitest for the use case with fake ports

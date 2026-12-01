@@ -1,0 +1,72 @@
+# Local stack. `docker compose up -d db redis tika` for infra only (run app/worker with bun),
+# or `docker compose --profile app up --build` to run everything in containers.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: docvault
+      POSTGRES_PASSWORD: docvault
+      POSTGRES_DB: docvault
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docvault"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  tika:
+    image: apache/tika:latest-full
+    ports: ["9998:9998"]
+
+  migrate:
+    profiles: ["app"]
+    build: .
+    env_file: .env.local
+    environment:
+      DATABASE_URL: postgres://docvault:docvault@db:5432/docvault
+    command: ["bun", "run", "db:migrate"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    profiles: ["app"]
+    build: .
+    env_file: .env.local
+    environment:
+      DATABASE_URL: postgres://docvault:docvault@db:5432/docvault
+      REDIS_URL: redis://redis:6379
+      TIKA_URL: http://tika:9998
+    ports: ["3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    profiles: ["app"]
+    build: .
+    env_file: .env.local
+    environment:
+      DATABASE_URL: postgres://docvault:docvault@db:5432/docvault
+      REDIS_URL: redis://redis:6379
+      TIKA_URL: http://tika:9998
+    command: ["bun", "run", "worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      tika: { condition: service_started }
+    deploy:
+      replicas: 1
+
+volumes:
+  pgdata:
+  redisdata:
