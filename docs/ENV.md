@@ -50,3 +50,20 @@ scattered through the code.
 ## Production
 - Real secrets come from the platform (secret manager / Vault), injected as env vars. Same schema
   validates them.
+
+## R2 setup (Phase 2)
+1. Cloudflare dashboard → R2 → create a bucket (e.g. `docvault-dev`). Leave public access **off**.
+2. R2 → Manage API tokens → create a token with **Object Read & Write**, scoped to that bucket.
+   Put the account id, access key id and secret in `.env.local` (`R2_*`). They are required.
+3. Bucket → Settings → CORS policy (the browser PUTs straight to R2):
+   ```json
+   [
+     {
+       "AllowedOrigins": ["http://localhost:3000"],
+       "AllowedMethods": ["PUT", "GET"],
+       "AllowedHeaders": ["content-type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+   Add the production origin next to localhost when deploying.

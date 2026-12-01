@@ -26,10 +26,10 @@
 ## System diagram
 
 ```
-Browser ──(1) POST /api/uploads ─────────▶ Next.js API ──▶ Postgres (document: uploaded)
+Browser ──(1) POST /api/workspaces/:ws/uploads ──▶ Next.js API ──▶ Postgres (document: uploaded)
    │      ◀── presigned PUT URL ──────────┘
    ├──(2) PUT file ─────────────────────▶ Cloudflare R2 (private bucket)
-   └──(3) POST /api/uploads/:id/complete ▶ API ──▶ BullMQ (Redis): process-document
+   └──(3) POST …/uploads/:id/complete ──▶ API ──▶ BullMQ (Redis): process-document
                                                    │
                                    Worker ◀────────┘
                                      ├─ GET object from R2
@@ -61,12 +61,17 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
 ## Flows
 
 ### Upload (idempotent)
-1. Client computes SHA-256 and a UUID idempotency key; `POST /api/uploads {name, size, mime, sha256}` + header `Idempotency-Key`.
+1. Client computes SHA-256 and a UUID idempotency key; `POST /api/workspaces/:ws/uploads {name, sizeBytes, mimeType, sha256}` + header `Idempotency-Key`.
 2. Use case: check membership + role (viewer cannot upload) → rate limit → if key seen, return same
    response → if `(workspace, sha256)` exists, return existing document → else create `documents`
    row (`uploaded`) and a pre-signed PUT URL (5 min, content-type and size bound).
-3. Client PUTs to R2, then `POST /api/uploads/:id/complete` → `HEAD` object to verify → enqueue
+   On a key or sha256 hit the use case `HEAD`s the object: if the earlier upload never arrived it
+   returns a fresh PUT URL for the same document, otherwise `upload: null`.
+3. Client PUTs to R2, then `POST /api/workspaces/:ws/uploads/:id/complete` → `HEAD` object to verify
+   (missing → 409, size mismatch → 400) → enqueue
    `process-document` with `jobId = documentId` (dedupes).
+4. List: `GET /api/workspaces/:ws/documents`. Download: `GET …/documents/:id/download` → `{url}`
+   (pre-signed GET, 60 s, `Content-Disposition: attachment`).
 
 ### Processing (worker)
 - Attempts 5, exponential backoff. Steps are idempotent: delete existing chunks for the document
