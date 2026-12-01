@@ -1,4 +1,8 @@
-import { IDocument } from "@/domain/documents/entities/document.entity"
+import { IChunkWithEmbedding } from "@/domain/documents/entities/chunk.entity"
+import {
+  IDocument,
+  TDocumentStatus,
+} from "@/domain/documents/entities/document.entity"
 
 export interface ICreateDocumentInput {
   id: string
@@ -16,6 +20,19 @@ export interface IUploadRequestRef {
   workspaceId: string
 }
 
+export type TProcessingStep = "extracting" | "embedding"
+
+export interface IProcessedDocument {
+  pageCount: number | null
+  chunks: IChunkWithEmbedding[]
+}
+
+export interface IStuckDocumentRef {
+  id: string
+  workspaceId: string
+  status: TDocumentStatus
+}
+
 export interface IDocumentRepository {
   findById(workspaceId: string, id: string): Promise<IDocument | null>
   findBySha256(workspaceId: string, sha256: string): Promise<IDocument | null>
@@ -31,4 +48,19 @@ export interface IDocumentRepository {
     documentId: string
   ): Promise<void>
   list(workspaceId: string): Promise<IDocument[]>
+  // "extracting" also counts a new processing attempt
+  startStep(
+    workspaceId: string,
+    id: string,
+    step: TProcessingStep
+  ): Promise<void>
+  markFailed(workspaceId: string, id: string, error: string): Promise<void>
+  // One transaction: replace all chunks of the document, then mark it ready
+  replaceChunksAndMarkReady(
+    workspaceId: string,
+    id: string,
+    processed: IProcessedDocument
+  ): Promise<void>
+  // System-level scan for the reconciliation job (all workspaces)
+  findStuck(updatedBefore: Date): Promise<IStuckDocumentRef[]>
 }

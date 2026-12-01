@@ -19,4 +19,5 @@ export interface IStorageGateway {
   createUploadUrl(input: ICreateUploadUrlInput): Promise<IPresignedUpload>
   createDownloadUrl(key: string, filename: string): Promise<string>
   head(key: string): Promise<IStoredObject | null>
+  getObject(key: string): Promise<Uint8Array>
 }

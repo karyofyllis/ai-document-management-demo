@@ -1,3 +1,4 @@
+import { IChunkWithEmbedding } from "@/domain/documents/entities/chunk.entity"
 import { IDocument } from "@/domain/documents/entities/document.entity"
 import {
   IDocumentQueueGateway,
@@ -6,19 +7,44 @@ import {
 import {
   ICreateDocumentInput,
   IDocumentRepository,
+  IProcessedDocument,
   IUploadRequestRef,
+  TProcessingStep,
 } from "@/domain/documents/ports/document.repository"
+import { IEmbeddingGateway } from "@/domain/documents/ports/embedding.gateway"
+import {
+  ILlmUsageRepository,
+  IRecordLlmUsageInput,
+} from "@/domain/documents/ports/llm-usage.repository"
 import {
   ICreateUploadUrlInput,
   IStorageGateway,
   IStoredObject,
 } from "@/domain/documents/ports/storage.gateway"
+import {
+  IExtractedText,
+  ITextExtractorGateway,
+} from "@/domain/documents/ports/text-extractor.gateway"
+import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
 
 export const makeSha = (seed: string) => seed.repeat(64).slice(0, 64)
 
 export class FakeDocumentRepository implements IDocumentRepository {
   documents: IDocument[] = []
   uploadRequests = new Map<string, string>()
+  chunks = new Map<string, IChunkWithEmbedding[]>()
+  attempts = new Map<string, number>()
+  statusHistory: string[] = []
+
+  private update(workspaceId: string, id: string, patch: Partial<IDocument>) {
+    const document = this.documents.find(
+      (d) => d.workspaceId === workspaceId && d.id === id
+    )
+    if (!document) return
+
+    Object.assign(document, patch, { updatedAt: new Date() })
+    if (patch.status) this.statusHistory.push(patch.status)
+  }
 
   async findById(workspaceId: string, id: string) {
     return (
@@ -82,6 +108,41 @@ export class FakeDocumentRepository implements IDocumentRepository {
   async list(workspaceId: string) {
     return this.documents.filter((d) => d.workspaceId === workspaceId)
   }
+
+  async startStep(workspaceId: string, id: string, step: TProcessingStep) {
+    if (step === "extracting") {
+      this.attempts.set(id, (this.attempts.get(id) ?? 0) + 1)
+    }
+
+    this.update(workspaceId, id, { status: step, error: null })
+  }
+
+  async markFailed(workspaceId: string, id: string, error: string) {
+    this.update(workspaceId, id, { status: "failed", error })
+  }
+
+  async replaceChunksAndMarkReady(
+    workspaceId: string,
+    id: string,
+    processed: IProcessedDocument
+  ) {
+    this.chunks.set(id, processed.chunks)
+    this.update(workspaceId, id, {
+      status: "ready",
+      error: null,
+      pageCount: processed.pageCount,
+    })
+  }
+
+  async findStuck(updatedBefore: Date) {
+    return this.documents
+      .filter(
+        (d) =>
+          ["uploaded", "extracting", "embedding"].includes(d.status) &&
+          d.updatedAt < updatedBefore
+      )
+      .map((d) => ({ id: d.id, workspaceId: d.workspaceId, status: d.status }))
+  }
 }
 
 export class FakeStorageGateway implements IStorageGateway {
@@ -90,6 +151,13 @@ export class FakeStorageGateway implements IStorageGateway {
 
   put(key: string, sizeBytes: number) {
     this.objects.set(key, { sizeBytes, contentType: null })
+  }
+
+  async getObject(key: string) {
+    const object = this.objects.get(key)
+    if (!object) throw new Error(`Missing object ${key}`)
+
+    return new Uint8Array(object.sizeBytes)
   }
 
   async createUploadUrl(input: ICreateUploadUrlInput) {
@@ -113,8 +181,58 @@ export class FakeStorageGateway implements IStorageGateway {
 
 export class FakeDocumentQueue implements IDocumentQueueGateway {
   jobs = new Map<string, IProcessDocumentInput>()
+  requeued: IProcessDocumentInput[] = []
 
   async enqueueProcessing(input: IProcessDocumentInput) {
     if (!this.jobs.has(input.documentId)) this.jobs.set(input.documentId, input)
+  }
+
+  async requeueProcessing(input: IProcessDocumentInput) {
+    this.jobs.set(input.documentId, input)
+    this.requeued.push(input)
+  }
+}
+
+// One token per word keeps the chunking maths easy to follow in tests
+export class FakeTokenizer implements ITokenizer {
+  count(text: string) {
+    return text.split(/\s+/).filter(Boolean).length
+  }
+}
+
+export class FakeTextExtractor implements ITextExtractorGateway {
+  result: IExtractedText = { pages: [], pageCount: null }
+  error: Error | null = null
+
+  async extract() {
+    if (this.error) throw this.error
+
+    return this.result
+  }
+}
+
+export class FakeEmbeddingGateway implements IEmbeddingGateway {
+  calls = 0
+  error: Error | null = null
+
+  async embed(texts: string[]) {
+    this.calls++
+    if (this.error) throw this.error
+
+    return {
+      embeddings: texts.map((_, index) => [index, 0, 0]),
+      model: "fake-embedding",
+      inputTokens: texts.length * 10,
+      costUsd: 0.0001,
+      latencyMs: 5,
+    }
+  }
+}
+
+export class FakeLlmUsageRepository implements ILlmUsageRepository {
+  rows: IRecordLlmUsageInput[] = []
+
+  async record(input: IRecordLlmUsageInput) {
+    this.rows.push(input)
   }
 }
