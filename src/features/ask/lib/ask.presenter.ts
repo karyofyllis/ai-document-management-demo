@@ -1,9 +1,17 @@
+import {
+  IConversation,
+  IConversationTurnView,
+  IConversationView,
+  TStoredCitation,
+} from "@/domain/ask/entities/conversation.entity"
 import { ICitation } from "@/domain/ask/entities/source.entity"
 import { NOT_FOUND_ANSWER } from "@/domain/ask/lib/build-prompt"
 import {
   TAnswerSegment,
   TAskMessage,
   TCitation,
+  TConversation,
+  TConversationItem,
 } from "@/features/ask/data/types"
 
 const CITATION_PATTERN = /\[(\d+)\]/g
@@ -17,6 +25,58 @@ const toCitation = (citation: ICitation): TCitation => ({
     citation.page === null
       ? citation.title
       : `${citation.title} · p. ${citation.page}`,
+  available: true,
+})
+
+const UNAVAILABLE_LABEL = "Source no longer available"
+
+const toStoredCitation = (citation: TStoredCitation): TCitation =>
+  citation.available
+    ? toCitation(citation)
+    : {
+        n: citation.n,
+        documentId: "",
+        title: UNAVAILABLE_LABEL,
+        page: null,
+        label: UNAVAILABLE_LABEL,
+        available: false,
+      }
+
+// One saved turn becomes the question and answer messages useChat expects.
+// The question keeps its client id so a retry overwrites the same turn
+const toMessages = (turn: IConversationTurnView): TAskMessage[] => [
+  {
+    id: turn.clientMessageId,
+    role: "user",
+    parts: [{ type: "text", text: turn.question }],
+  },
+  {
+    id: `${turn.id}-answer`,
+    role: "assistant",
+    metadata: { status: turn.status },
+    parts: [
+      {
+        type: "data-citations",
+        id: "citations",
+        data: turn.citations.map(toStoredCitation),
+      },
+      { type: "text", text: turn.answer },
+    ],
+  },
+]
+
+const toConversation = (conversation: IConversationView): TConversation => ({
+  id: conversation.id,
+  title: conversation.title,
+  messages: conversation.turns.flatMap(toMessages),
+})
+
+const toConversationItem = (
+  conversation: IConversation
+): TConversationItem => ({
+  id: conversation.id,
+  title: conversation.title,
+  href: `/w/${conversation.workspaceId}/ask/${conversation.id}`,
 })
 
 const textOf = (message: TAskMessage) =>
@@ -62,6 +122,16 @@ const citedSources = (message: TAskMessage): TCitation[] => {
   return citationsOf(message).filter((c) => cited.has(c.n))
 }
 
+// A saved turn the server never finished, e.g. the process restarted mid-answer
+const isInterrupted = (message: TAskMessage) => {
+  const status = message.metadata?.status
+
+  return status === "failed" || status === "answering"
+}
+
+const isStopped = (message: TAskMessage) =>
+  message.metadata?.status === "stopped"
+
 const isNotFound = (message: TAskMessage) =>
   textOf(message).trim() === NOT_FOUND_ANSWER
 
@@ -82,5 +152,9 @@ export const AskPresenter = {
   toSegments,
   citedSources,
   isNotFound,
+  isInterrupted,
+  isStopped,
   toErrorMessage,
+  toConversation,
+  toConversationItem,
 }

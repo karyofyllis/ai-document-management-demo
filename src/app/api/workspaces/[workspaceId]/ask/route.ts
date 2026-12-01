@@ -10,6 +10,8 @@ import { TAskMessage } from "@/features/ask/data/types"
 import { AskPresenter } from "@/features/ask/lib/ask.presenter"
 
 const AskBodySchema = z.object({
+  conversationId: z.uuid("Invalid conversation"),
+  messageId: z.string().min(1).max(100),
   question: z
     .string()
     .trim()
@@ -24,13 +26,13 @@ export async function POST(
   try {
     const { workspaceId } = await params
     const actor = await requireActor()
-    const { question } = await parseBody(req, AskBodySchema)
+    const input = await parseBody(req, AskBodySchema)
 
     // Auth, ACL and retrieval errors still map to a normal HTTP status here
     const answer = await container.askQuestion.execute(
       actor,
       workspaceId,
-      question,
+      input,
       req.signal
     )
 
