@@ -9,7 +9,8 @@ Project instructions for Claude Code.
 - `docs/SCOPE.md`: what we are building and what is out of scope
 - `docs/ARCHITECTURE.md`: system diagram, data model, flows (upload, processing, ask)
 - `docs/ENV.md`: how env variables are defined, validated and added.
-- `docs/PLAN.md`: phases. Work on ONE phase at a time; start each phase in plan mode.
+- `docs/PLAN.md`: phases + **Progress log** (read it first). At the end of a phase, update the
+  Progress log row (status, date, decisions, gaps) before the final commit. Work on ONE phase at a time; start each phase in plan mode.
 - `.claude/skills/*/SKILL.md`: conventions per area (clean-architecture, rag-pipeline,
   ui-design-system, quality-gates). Read the relevant one before changing that area.
 

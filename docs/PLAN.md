@@ -6,6 +6,22 @@ implement → run quality gates → manually test → commit. Today's goal: phas
 Folder layout (no `src/`): `app/`, `components/ui/` (shadcn), `features/`, `domain/`,
 `infrastructure/`, `core/`, `lib/`, `worker/`, `db/` (Drizzle schema + migrations), `evals/`.
 
+## Progress log
+
+Update at the end of every phase: status, date, key decisions, known gaps. Read this first in a new session.
+
+| Phase | Status | Notes / decisions |
+|---|---|---|
+| 0 — Infra and foundations | ✅ Done (2026-12-01) | Better Auth tables generated into Drizzle (`db/auth-schema.ts`); app tables reference `organization.id`. |
+| 1 — Auth + workspaces | ✅ Done (2026-12-01) | Sign in/up, onboarding, members + invites (link, no email). No seed users yet. |
+| 2 — Upload to R2 | ✅ Done (2026-12-01) | Routes under `/api/workspaces/:ws/…` (not `/api/uploads`). On a key/sha hit, `HEAD` the object and re-issue a PUT URL if the first upload never arrived (no schema change). `complete` enqueues only while status is `uploaded`. R2 vars now required; CORS in `docs/ENV.md`. Browser upload verified after fixing the bucket CORS policy. Gaps: sha256 is client-claimed (no `x-amz-checksum-sha256` yet); no rate limit (P6), no ACL (P4). |
+| 3 — Processing worker | ⏳ Next | |
+| 4 — ACL | | |
+| 5 — Ask (RAG) | | |
+| 6 — Rate limiting + usage | stretch | |
+| 7 — Audit log + security | stretch | |
+| 8 — Evals | stretch | |
+
 ## Phase 0 — Infra and foundations (~30 min)
 - `docker-compose.yml` + `Dockerfile` already written: infra (`db`, `redis`, `tika`) and, under the
   `app` profile, `migrate` → `app` + `worker` (same image). Review and adjust.
