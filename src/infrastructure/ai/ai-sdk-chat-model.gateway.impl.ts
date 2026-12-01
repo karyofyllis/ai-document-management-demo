@@ -1,0 +1,113 @@
+import { createAnthropic } from "@ai-sdk/anthropic"
+import { createOpenAI } from "@ai-sdk/openai"
+import { LanguageModel, streamText } from "ai"
+import {
+  IChatModelGateway,
+  IChatStreamInput,
+  IChatUsage,
+} from "@/domain/ask/ports/chat-model.gateway"
+import { AppError } from "@/domain/shared/app-error"
+
+// USD per 1M tokens: [input, output]. Unknown models are recorded at 0
+const PRICE_PER_MILLION: Record<string, [number, number]> = {
+  "claude-sonnet-5-5": [3, 15],
+  "claude-haiku-5-5": [1, 5],
+  "claude-opus-5-5": [5, 25],
+  "gpt-4.1-mini": [0.4, 1.6],
+}
+
+type TTokenCounts = { inputTokens?: number; outputTokens?: number }
+
+export interface IAiSdkChatModelConfig {
+  provider: "anthropic" | "openai"
+  model: string
+  anthropicApiKey?: string
+  openAiApiKey: string
+  temperature: number
+  maxOutputTokens: number
+}
+
+export class AiSdkChatModelGateway implements IChatModelGateway {
+  private readonly model: LanguageModel
+
+  constructor(private readonly config: IAiSdkChatModelConfig) {
+    this.model =
+      config.provider === "anthropic"
+        ? createAnthropic({ apiKey: config.anthropicApiKey })(config.model)
+        : createOpenAI({ apiKey: config.openAiApiKey })(config.model)
+  }
+
+  private toUsage(usage: TTokenCounts, startedAt: number): IChatUsage {
+    const inputTokens = usage.inputTokens ?? 0
+    const outputTokens = usage.outputTokens ?? 0
+    const [inputPrice, outputPrice] = PRICE_PER_MILLION[this.config.model] ?? [
+      0, 0,
+    ]
+
+    return {
+      model: this.config.model,
+      inputTokens,
+      outputTokens,
+      costUsd: (inputTokens * inputPrice + outputTokens * outputPrice) / 1e6,
+      latencyMs: Math.round(performance.now() - startedAt),
+    }
+  }
+
+  stream(input: IChatStreamInput) {
+    const startedAt = performance.now()
+    const {
+      promise: usage,
+      resolve,
+      reject,
+    } = Promise.withResolvers<IChatUsage>()
+
+    const result = streamText({
+      model: this.model,
+      instructions: input.instructions,
+      prompt: input.prompt,
+      temperature: this.config.temperature,
+      maxOutputTokens: this.config.maxOutputTokens,
+      abortSignal: input.abortSignal,
+      maxRetries: 1,
+      onEnd: ({ usage }) => resolve(this.toUsage(usage, startedAt)),
+      // Only completed steps report usage, so an early stop may record 0 tokens
+      onAbort: ({ steps }) => {
+        const sumOf = (key: keyof TTokenCounts) =>
+          steps.reduce((sum, s) => sum + (s.usage[key] ?? 0), 0)
+
+        resolve(
+          this.toUsage(
+            {
+              inputTokens: sumOf("inputTokens"),
+              outputTokens: sumOf("outputTokens"),
+            },
+            startedAt
+          )
+        )
+      },
+      onError: ({ error }) => reject(error),
+    })
+
+    // streamText swallows errors; surface them so the route can report one
+    async function* textStream() {
+      for await (const part of result.stream) {
+        if (part.type === "text-delta") yield part.text
+        if (part.type === "error") {
+          throw new AppError(
+            "INTERNAL",
+            502,
+            "The answer could not be generated",
+            {
+              cause: part.error,
+            }
+          )
+        }
+      }
+    }
+
+    return {
+      textStream: textStream(),
+      usage,
+    }
+  }
+}

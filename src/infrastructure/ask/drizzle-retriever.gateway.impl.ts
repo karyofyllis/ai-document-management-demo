@@ -1,0 +1,69 @@
+import { and, asc, cosineDistance, desc, eq, sql, SQL } from "drizzle-orm"
+import { chunks, documents } from "@/db/schema"
+import { IRetrievedChunk } from "@/domain/ask/entities/source.entity"
+import { IRetrieverGateway } from "@/domain/ask/ports/retriever.gateway"
+import { IReaderScope } from "@/domain/documents/entities/document-access.entity"
+import { TDb } from "@/infrastructure/db/client"
+import { readableWhere } from "@/infrastructure/documents/drizzle-document.repository.impl"
+
+const chunkColumns = {
+  chunkId: chunks.id,
+  documentId: chunks.documentId,
+  title: documents.title,
+  page: chunks.page,
+  ordinal: chunks.ordinal,
+  content: chunks.content,
+}
+
+// ACL and tenant filter live in the same query as the ranking
+const searchableWhere = (scope: IReaderScope, condition: SQL) =>
+  and(
+    eq(chunks.workspaceId, scope.workspaceId),
+    readableWhere(scope),
+    eq(documents.status, "ready"),
+    condition
+  )
+
+export class DrizzleRetrieverGateway implements IRetrieverGateway {
+  constructor(private readonly db: TDb) {}
+
+  async vectorSearch(
+    scope: IReaderScope,
+    embedding: number[],
+    limit: number
+  ): Promise<IRetrievedChunk[]> {
+    const distance = cosineDistance(chunks.embedding, embedding)
+
+    return await this.db.transaction(async (tx) => {
+      // Without it HNSW returns its top ef_search rows before the ACL filter
+      // runs, so a reader with few allowed documents could get nothing back
+      await tx.execute(sql`set local hnsw.iterative_scan = strict_order`)
+
+      return await tx
+        .select(chunkColumns)
+        .from(chunks)
+        .innerJoin(documents, eq(documents.id, chunks.documentId))
+        .where(searchableWhere(scope, sql`${chunks.embedding} is not null`))
+        .orderBy(asc(distance))
+        .limit(limit)
+    })
+  }
+
+  async textSearch(
+    scope: IReaderScope,
+    query: string,
+    limit: number
+  ): Promise<IRetrievedChunk[]> {
+    // Any word may match (OR); plainto_tsquery keeps user input out of tsquery syntax
+    const tsQuery = sql`replace(plainto_tsquery('simple', ${query})::text, '&', '|')::tsquery`
+    const rank = sql`ts_rank(${chunks.tsv}, ${tsQuery})`
+
+    return await this.db
+      .select(chunkColumns)
+      .from(chunks)
+      .innerJoin(documents, eq(documents.id, chunks.documentId))
+      .where(searchableWhere(scope, sql`${chunks.tsv} @@ ${tsQuery}`))
+      .orderBy(desc(rank))
+      .limit(limit)
+  }
+}

@@ -15,9 +15,16 @@ export interface IStoredObject {
   contentType: string | null
 }
 
+// inline opens in the browser (PDF viewer), attachment downloads
+export type TContentDisposition = "attachment" | "inline"
+
 export interface IStorageGateway {
   createUploadUrl(input: ICreateUploadUrlInput): Promise<IPresignedUpload>
-  createDownloadUrl(key: string, filename: string): Promise<string>
+  createDownloadUrl(
+    key: string,
+    filename: string,
+    disposition?: TContentDisposition
+  ): Promise<string>
   head(key: string): Promise<IStoredObject | null>
   getObject(key: string): Promise<Uint8Array>
 }

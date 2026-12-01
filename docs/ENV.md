@@ -37,8 +37,10 @@ scattered through the code.
 
 ## AI keys (Phase 3)
 - `OPENAI_API_KEY` is **required**: the worker embeds chunks with `EMBEDDING_MODEL`, and Phase 5 embeds
-  questions. The app and worker both refuse to start without it. `ANTHROPIC_API_KEY` stays optional
-  until Phase 5.
+  questions. The app and worker both refuse to start without it.
+- Phase 5: `ANTHROPIC_API_KEY` is required while `CHAT_PROVIDER=anthropic` (the default); with
+  `CHAT_PROVIDER=openai` the chat model uses `OPENAI_API_KEY`. `CHAT_MODEL`, `CHAT_TEMPERATURE` (0.2)
+  and `CHAT_MAX_TOKENS` (800) configure the Ask answer.
 
 ## Adding a variable (checklist)
 1. Add it to the schema in `src/core/env.ts` (type, default).

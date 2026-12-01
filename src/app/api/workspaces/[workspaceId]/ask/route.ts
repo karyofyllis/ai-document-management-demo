@@ -1,0 +1,73 @@
+import { createUIMessageStream, createUIMessageStreamResponse } from "ai"
+import { z } from "zod"
+import { container } from "@/core/container"
+import { AppError } from "@/core/errors"
+import { handleRouteError, parseBody } from "@/core/http"
+import { logger } from "@/core/logger"
+import { requireActor } from "@/core/session"
+import { ASK_QUESTION_MAX_LENGTH } from "@/domain/ask/use-cases/ask-question.use-case"
+import { TAskMessage } from "@/features/ask/data/types"
+import { AskPresenter } from "@/features/ask/lib/ask.presenter"
+
+const AskBodySchema = z.object({
+  question: z
+    .string()
+    .trim()
+    .min(1, "Ask a question")
+    .max(ASK_QUESTION_MAX_LENGTH, "The question is too long"),
+})
+
+export async function POST(
+  req: Request,
+  { params }: { params: Promise<{ workspaceId: string }> }
+) {
+  try {
+    const { workspaceId } = await params
+    const actor = await requireActor()
+    const { question } = await parseBody(req, AskBodySchema)
+
+    // Auth, ACL and retrieval errors still map to a normal HTTP status here
+    const answer = await container.askQuestion.execute(
+      actor,
+      workspaceId,
+      question,
+      req.signal
+    )
+
+    const stream = createUIMessageStream<TAskMessage>({
+      execute: async ({ writer }) => {
+        const textId = "answer"
+
+        writer.write({ type: "start" })
+        writer.write({
+          type: "data-citations",
+          id: "citations",
+          data: answer.citations.map(AskPresenter.toCitation),
+        })
+        writer.write({ type: "text-start", id: textId })
+
+        for await (const delta of answer.textStream) {
+          writer.write({ type: "text-delta", id: textId, delta })
+        }
+
+        writer.write({ type: "text-end", id: textId })
+        writer.write({ type: "finish" })
+      },
+      onError: (error) => {
+        const isExpected = error instanceof AppError && error.status < 500
+        if (!isExpected) logger.error({ err: error }, "ask stream error")
+
+        return error instanceof AppError
+          ? error.message
+          : "The answer could not be generated"
+      },
+    })
+
+    return createUIMessageStreamResponse({
+      stream,
+      headers: { "Cache-Control": "private, no-store" },
+    })
+  } catch (error) {
+    return handleRouteError(error)
+  }
+}

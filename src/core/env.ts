@@ -29,7 +29,7 @@ export const env = createEnv({
 
     // Embeddings (worker, and query embeddings in Phase 5)
     OPENAI_API_KEY: z.string().min(1),
-    // Optional until Phase 5 needs it
+    // Required when CHAT_PROVIDER=anthropic (checked below)
     ANTHROPIC_API_KEY: z.string().optional(),
     EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
     // Must match the vector(1536) column in db/schema.ts
@@ -64,6 +64,17 @@ export const env = createEnv({
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
   },
+  createFinalSchema: (shape, isServer) =>
+    z.object(shape).superRefine((values, ctx) => {
+      if (!isServer) return
+      if (values.CHAT_PROVIDER === "anthropic" && !values.ANTHROPIC_API_KEY) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ANTHROPIC_API_KEY"],
+          message: "Required when CHAT_PROVIDER=anthropic",
+        })
+      }
+    }),
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 })

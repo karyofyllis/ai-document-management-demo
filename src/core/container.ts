@@ -1,4 +1,5 @@
 import { env } from "@/core/env"
+import { AskQuestion } from "@/domain/ask/use-cases/ask-question.use-case"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use-case"
 import { GetDocumentSharing } from "@/domain/documents/use-cases/get-document-sharing.use-case"
@@ -15,8 +16,10 @@ import { InviteMember } from "@/domain/workspaces/use-cases/invite-member.use-ca
 import { ListMembers } from "@/domain/workspaces/use-cases/list-members.use-case"
 import { ListMyWorkspaces } from "@/domain/workspaces/use-cases/list-my-workspaces.use-case"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+import { AiSdkChatModelGateway } from "@/infrastructure/ai/ai-sdk-chat-model.gateway.impl"
 import { OpenAiEmbeddingGateway } from "@/infrastructure/ai/openai-embedding.gateway.impl"
 import { TiktokenTokenizer } from "@/infrastructure/ai/tiktoken-tokenizer.impl"
+import { DrizzleRetrieverGateway } from "@/infrastructure/ask/drizzle-retriever.gateway.impl"
 import { db } from "@/infrastructure/db/client"
 import { DrizzleDocumentRepository } from "@/infrastructure/documents/drizzle-document.repository.impl"
 import { TikaTextExtractorGateway } from "@/infrastructure/extraction/tika-text-extractor.gateway.impl"
@@ -47,6 +50,15 @@ const embeddings = new OpenAiEmbeddingGateway({
   apiKey: env.OPENAI_API_KEY,
   model: env.EMBEDDING_MODEL,
   dimensions: env.EMBEDDING_DIMENSIONS,
+})
+const retriever = new DrizzleRetrieverGateway(db)
+const chatModel = new AiSdkChatModelGateway({
+  provider: env.CHAT_PROVIDER,
+  model: env.CHAT_MODEL,
+  anthropicApiKey: env.ANTHROPIC_API_KEY,
+  openAiApiKey: env.OPENAI_API_KEY,
+  temperature: env.CHAT_TEMPERATURE,
+  maxOutputTokens: env.CHAT_MAX_TOKENS,
 })
 
 const requireMember = new RequireMember(workspaceRepo)
@@ -88,6 +100,13 @@ export const container = {
     textExtractor,
     tokenizer,
     embeddings,
+    llmUsageRepo
+  ),
+  askQuestion: new AskQuestion(
+    allowedDocuments,
+    embeddings,
+    retriever,
+    chatModel,
     llmUsageRepo
   ),
   reconcileDocuments: new ReconcileDocuments(

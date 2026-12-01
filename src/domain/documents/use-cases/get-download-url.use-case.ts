@@ -1,7 +1,10 @@
 import { AppError } from "@/domain/shared/app-error"
 import { IActor } from "@/domain/shared/actor"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
-import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
+import {
+  IStorageGateway,
+  TContentDisposition,
+} from "@/domain/documents/ports/storage.gateway"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 
 export class GetDownloadUrl {
@@ -14,7 +17,8 @@ export class GetDownloadUrl {
   async execute(
     actor: IActor,
     workspaceId: string,
-    documentId: string
+    documentId: string,
+    disposition: TContentDisposition = "attachment"
   ): Promise<string> {
     const scope = await this.allowedDocuments.execute(
       actor,
@@ -26,6 +30,10 @@ export class GetDownloadUrl {
     const document = await this.repo.findReadable(scope, documentId)
     if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")
 
-    return await this.storage.createDownloadUrl(document.r2Key, document.title)
+    return await this.storage.createDownloadUrl(
+      document.r2Key,
+      document.title,
+      disposition
+    )
   }
 }

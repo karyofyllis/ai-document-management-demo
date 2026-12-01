@@ -10,6 +10,7 @@ import { AppError } from "@/domain/shared/app-error"
 import {
   ICreateUploadUrlInput,
   IStorageGateway,
+  TContentDisposition,
 } from "@/domain/documents/ports/storage.gateway"
 
 const UPLOAD_URL_TTL_SECONDS = 5 * 60
@@ -23,11 +24,14 @@ export interface IR2Config {
 }
 
 // ASCII fallback plus RFC 5987 form, so Greek file names survive
-const toContentDisposition = (filename: string) => {
+const toContentDisposition = (
+  filename: string,
+  disposition: TContentDisposition
+) => {
   const fallback = filename.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "'")
   const encoded = encodeURIComponent(filename)
 
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`
+  return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encoded}`
 }
 
 export class R2StorageGateway implements IStorageGateway {
@@ -68,11 +72,15 @@ export class R2StorageGateway implements IStorageGateway {
     }
   }
 
-  async createDownloadUrl(key: string, filename: string) {
+  async createDownloadUrl(
+    key: string,
+    filename: string,
+    disposition: TContentDisposition = "attachment"
+  ) {
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: key,
-      ResponseContentDisposition: toContentDisposition(filename),
+      ResponseContentDisposition: toContentDisposition(filename, disposition),
     })
 
     return await getSignedUrl(this.client, command, {
