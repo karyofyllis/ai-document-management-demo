@@ -20,7 +20,7 @@ description: >-
 ## Where code goes
 - Feature UI in `features/{feature}/components/`. Components render view models (`T*`), not entities.
 - Formatting (dates, sizes, statuses) in presenters, not JSX.
-- Forms: shadcn `form` + react-hook-form + Zod, schemas in `features/*/schemas/`.
+- Forms: shadcn `field` (base-vega has no `form`) + react-hook-form `Controller` + Zod, schemas in `features/*/schemas/`.
 - Icons: Phosphor (`@phosphor-icons/react`). Toasts: shadcn `sonner`.
 
 ## Layout

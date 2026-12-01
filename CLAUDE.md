@@ -18,7 +18,7 @@ Project instructions for Claude Code.
 ```bash
 bun run typecheck
 bun run lint
-bun test
+bun run test   # Vitest (`bun test` would run Bun's own runner)
 ```
 
 ## Hard rules

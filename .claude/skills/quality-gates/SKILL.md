@@ -12,7 +12,7 @@ Package manager: **Bun**.
 ```bash
 bun run typecheck
 bun run lint
-bun test        # Vitest: domain use cases with fake ports
+bun run test    # Vitest: domain use cases with fake ports (not `bun test`)
 ```
 
 - Prettier: no semicolons, double quotes, printWidth 80 (see `.prettierrc`). Run `bun run format`.

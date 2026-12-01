@@ -15,13 +15,19 @@ scattered through the code.
 - Coerce types (`z.coerce.number()`), set defaults, validate URLs and enums.
 - Import `env` everywhere: `import { env } from "@/core/env"`. Never `process.env.X` elsewhere
   (lint rule `no-restricted-properties` on `process.env` outside `core/env.ts`).
-- Server-only: `import "server-only"` in the server part so secrets can't leak into client bundles.
+- No `import "server-only"` in `core/env.ts`: the worker, drizzle-kit and the Better Auth CLI import
+  it outside Next, where that package throws. t3-env already throws if a server var is read on the
+  client. Put `import "server-only"` in Next-only server modules instead.
 - Validation runs at import: a missing/invalid variable crashes `bun dev`, the worker or the build
   with a clear message.
 
 ## Worker and scripts
 - The worker (`worker/index.ts`) and `drizzle.config.ts` load `.env.local` with
   `bun --env-file=.env.local` and import the same `core/env.ts` (server schema).
+- drizzle-kit runs with `--bun` (see `db:*` scripts) so it sees those variables; plain `bunx`
+  starts it under Node without them.
+- A missing `--env-file` is ignored, so the same scripts work in Docker, where variables come from
+  compose.
 
 ## Docker
 - `docker-compose.yml` uses `env_file: .env.local` for `app`, `worker`, `migrate`, and overrides

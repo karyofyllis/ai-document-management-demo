@@ -19,8 +19,9 @@
 | `db` | `pgvector/pgvector:pg16` | Postgres + pgvector |
 | `redis` | `redis:7` (`--appendonly yes`, volume) | BullMQ queues, rate limiting |
 | `tika` | `apache/tika:latest-full` | Text extraction + OCR (port 9998) |
-| `app` | local `bun dev` | Next.js |
-| `worker` | local `bun run worker` | Processes jobs |
+| `app` | local `bun dev`, or the image under the `app` profile | Next.js (standalone server) |
+| `worker` | local `bun run worker`, or the same image | Processes jobs |
+| `migrate` | same image, `app` profile only | Runs `db:migrate` once, then exits |
 
 ## System diagram
 
@@ -49,7 +50,7 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
   visibility (`workspace` | `restricted`), status, attempts, error, page_count, created_at, updated_at.
   Unique `(workspace_id, sha256)`. Index `(workspace_id, status, updated_at)`.
 - `document_permissions`: document_id, subject_type (`user` | `role`), subject_id, access (`read` | `manage`).
-- `upload_requests`: idempotency_key (unique per user), document_id, created_at.
+- `upload_requests`: user_id, idempotency_key, document_id, created_at. Unique `(user_id, idempotency_key)`.
 - `chunks`: id, document_id, workspace_id, ordinal, page, content, token_count,
   embedding `vector(1536)`, tsv `tsvector` (generated). Unique `(document_id, ordinal)`.
   HNSW index on embedding (cosine), GIN on tsv, btree on `(workspace_id, document_id)`.
