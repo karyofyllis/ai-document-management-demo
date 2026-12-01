@@ -1,0 +1,120 @@
+import { AppError } from "@/domain/shared/app-error"
+import { IActor } from "@/domain/shared/actor"
+import {
+  buildDocumentKey,
+  IDocument,
+  isAllowedUploadMimeType,
+} from "@/domain/documents/entities/document.entity"
+import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
+import {
+  IPresignedUpload,
+  IStorageGateway,
+} from "@/domain/documents/ports/storage.gateway"
+import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+
+const SHA256_PATTERN = /^[a-f0-9]{64}$/
+
+export interface IRequestUploadRequest {
+  name: string
+  sizeBytes: number
+  mimeType: string
+  sha256: string
+}
+
+export interface IRequestUploadResult {
+  document: IDocument
+  // null when the bytes are already in storage
+  upload: IPresignedUpload | null
+  deduplicated: boolean
+}
+
+export class RequestUpload {
+  constructor(
+    private readonly requireMember: RequireMember,
+    private readonly repo: IDocumentRepository,
+    private readonly storage: IStorageGateway,
+    private readonly maxBytes: number
+  ) {}
+
+  async execute(
+    actor: IActor,
+    workspaceId: string,
+    request: IRequestUploadRequest,
+    idempotencyKey: string
+  ): Promise<IRequestUploadResult> {
+    await this.requireMember.execute(workspaceId, actor.id, "member")
+
+    const sha256 = request.sha256.toLowerCase()
+
+    if (!isAllowedUploadMimeType(request.mimeType)) {
+      throw new AppError("BAD_REQUEST", 400, "This file type is not supported")
+    }
+    if (request.sizeBytes <= 0) {
+      throw new AppError("BAD_REQUEST", 400, "The file is empty")
+    }
+    if (request.sizeBytes > this.maxBytes) {
+      throw new AppError("PAYLOAD_TOO_LARGE", 413, "The file is too large")
+    }
+    if (!SHA256_PATTERN.test(sha256)) {
+      throw new AppError("BAD_REQUEST", 400, "Invalid file checksum")
+    }
+
+    // Same key again: answer with the same document
+    const replay = await this.repo.findUploadRequest(actor.id, idempotencyKey)
+    if (replay) {
+      if (replay.workspaceId !== workspaceId) {
+        throw new AppError("CONFLICT", 409, "Idempotency key already used")
+      }
+
+      const document = await this.repo.findById(workspaceId, replay.documentId)
+      if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")
+
+      return await this.withUploadUrl(document, true)
+    }
+
+    const existing = await this.repo.findBySha256(workspaceId, sha256)
+    if (existing) {
+      await this.repo.recordUploadRequest(actor.id, idempotencyKey, existing.id)
+
+      return await this.withUploadUrl(existing, true)
+    }
+
+    const id = crypto.randomUUID()
+    const document = await this.repo.create({
+      id,
+      workspaceId,
+      uploadedBy: actor.id,
+      title: request.name.trim(),
+      mimeType: request.mimeType,
+      sizeBytes: request.sizeBytes,
+      sha256,
+      r2Key: buildDocumentKey(workspaceId, id, request.name),
+    })
+
+    await this.repo.recordUploadRequest(actor.id, idempotencyKey, document.id)
+
+    // A concurrent request with the same file may have won the insert
+    return await this.withUploadUrl(document, document.id !== id)
+  }
+
+  private async withUploadUrl(
+    document: IDocument,
+    deduplicated: boolean
+  ): Promise<IRequestUploadResult> {
+    // An earlier upload may never have finished: hand out a fresh URL then
+    const stored = deduplicated ? await this.storage.head(document.r2Key) : null
+    const upload = stored
+      ? null
+      : await this.storage.createUploadUrl({
+          key: document.r2Key,
+          contentType: document.mimeType,
+          sizeBytes: document.sizeBytes,
+        })
+
+    return {
+      document,
+      upload,
+      deduplicated,
+    }
+  }
+}
