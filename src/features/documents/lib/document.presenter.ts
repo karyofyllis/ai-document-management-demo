@@ -78,6 +78,8 @@ export const DocumentPresenter = {
     uploadedLabel: dateFormat.format(document.createdAt),
     visibility: document.visibility,
     isRestricted: document.visibility === "restricted",
+    inheritsAcl: document.inheritsAcl,
+    folderId: document.folderId,
     canShare: document.canManage,
   }),
 

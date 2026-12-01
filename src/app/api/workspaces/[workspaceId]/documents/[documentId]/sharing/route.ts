@@ -41,3 +41,17 @@ export async function PUT(req: Request, { params }: TParams) {
     return handleRouteError(error)
   }
 }
+
+// Back to the folder's sharing
+export async function DELETE(_req: Request, { params }: TParams) {
+  try {
+    const { workspaceId, documentId } = await params
+    const actor = await requireActor()
+
+    await container.resetDocumentSharing.execute(actor, workspaceId, documentId)
+
+    return new Response(null, { status: 204 })
+  } catch (error) {
+    return handleRouteError(error)
+  }
+}
