@@ -6,6 +6,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
+import { AppError } from "@/domain/shared/app-error"
 import {
   ICreateUploadUrlInput,
   IStorageGateway,
@@ -93,5 +94,16 @@ export class R2StorageGateway implements IStorageGateway {
       if (error instanceof NotFound) return null
       throw error
     }
+  }
+
+  async getObject(key: string) {
+    const object = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key })
+    )
+    if (!object.Body) {
+      throw new AppError("NOT_FOUND", 404, "The stored file is missing")
+    }
+
+    return await object.Body.transformToByteArray()
   }
 }

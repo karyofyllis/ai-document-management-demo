@@ -1,36 +1,79 @@
-import { Worker } from "bullmq"
+import { Queue, Worker } from "bullmq"
+import { container } from "@/core/container"
 import { env } from "@/core/env"
 import { logger } from "@/core/logger"
+import { pool } from "@/infrastructure/db/client"
 import {
   IProcessDocumentJob,
+  MAINTENANCE_QUEUE,
   PROCESS_DOCUMENT_QUEUE,
+  RECONCILE_DOCUMENTS_JOB,
 } from "@/infrastructure/queue/queues"
 import { createRedis } from "@/infrastructure/redis/client"
 
 const connection = createRedis()
 
-// Real processing lands in Phase 3
-const worker = new Worker<IProcessDocumentJob>(
+const processWorker = new Worker<IProcessDocumentJob>(
   PROCESS_DOCUMENT_QUEUE,
   async (job) => {
-    logger.info({ jobId: job.id, data: job.data }, "job received")
+    const isFinalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1)
+    const outcome = await container.processDocument.execute({
+      ...job.data,
+      isFinalAttempt,
+    })
+
+    logger.info({ jobId: job.id, outcome }, "document processed")
+
+    return outcome
   },
   { connection, concurrency: env.WORKER_CONCURRENCY }
 )
 
-worker.on("ready", () => {
+// Reconciliation: DB status is the source of truth, the queue only moves work
+const maintenanceQueue = new Queue(MAINTENANCE_QUEUE, { connection })
+
+await maintenanceQueue.upsertJobScheduler(
+  RECONCILE_DOCUMENTS_JOB,
+  { every: env.RECONCILE_EVERY_MINUTES * 60_000 },
+  { name: RECONCILE_DOCUMENTS_JOB }
+)
+
+const maintenanceWorker = new Worker(
+  MAINTENANCE_QUEUE,
+  async () => {
+    const requeued = await container.reconcileDocuments.execute(new Date())
+
+    if (requeued.length > 0) {
+      logger.warn({ requeued }, "re-enqueued stuck documents")
+    }
+
+    return { requeued }
+  },
+  { connection }
+)
+
+processWorker.on("ready", () => {
   logger.info({ queue: PROCESS_DOCUMENT_QUEUE }, "worker listening")
 })
 
-worker.on("failed", (job, error) => {
-  logger.error({ jobId: job?.id, err: error }, "job failed")
+processWorker.on("failed", (job, error) => {
+  logger.error(
+    { jobId: job?.id, attemptsMade: job?.attemptsMade, err: error },
+    "job failed"
+  )
+})
+
+maintenanceWorker.on("failed", (_, error) => {
+  logger.error({ err: error }, "reconciliation failed")
 })
 
 const shutdown = async (signal: string) => {
   logger.info({ signal }, "worker shutting down")
 
-  await worker.close()
+  await Promise.all([processWorker.close(), maintenanceWorker.close()])
+  await maintenanceQueue.close()
   await connection.quit()
+  await pool.end()
 
   process.exit(0)
 }

@@ -1,0 +1,8 @@
+{
+  "server": {},
+  "engines": {
+    "tesseract": { "tesseract-ocr-parser": { "language": "eng+ell" } }
+  },
+  "text-recognizers": [{ "engine": "tesseract" }],
+  "parse-context": { "pages": { "text": "AUTO" } }
+}

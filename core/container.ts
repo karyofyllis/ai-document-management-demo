@@ -2,6 +2,8 @@ import { env } from "@/core/env"
 import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use-case"
 import { GetDownloadUrl } from "@/domain/documents/use-cases/get-download-url.use-case"
 import { ListDocuments } from "@/domain/documents/use-cases/list-documents.use-case"
+import { ProcessDocument } from "@/domain/documents/use-cases/process-document.use-case"
+import { ReconcileDocuments } from "@/domain/documents/use-cases/reconcile-documents.use-case"
 import { RequestUpload } from "@/domain/documents/use-cases/request-upload.use-case"
 import { AcceptInvitation } from "@/domain/workspaces/use-cases/accept-invitation.use-case"
 import { CreateWorkspace } from "@/domain/workspaces/use-cases/create-workspace.use-case"
@@ -10,10 +12,14 @@ import { InviteMember } from "@/domain/workspaces/use-cases/invite-member.use-ca
 import { ListMembers } from "@/domain/workspaces/use-cases/list-members.use-case"
 import { ListMyWorkspaces } from "@/domain/workspaces/use-cases/list-my-workspaces.use-case"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+import { OpenAiEmbeddingGateway } from "@/infrastructure/ai/openai-embedding.gateway.impl"
+import { TiktokenTokenizer } from "@/infrastructure/ai/tiktoken-tokenizer.impl"
 import { db } from "@/infrastructure/db/client"
 import { DrizzleDocumentRepository } from "@/infrastructure/documents/drizzle-document.repository.impl"
+import { TikaTextExtractorGateway } from "@/infrastructure/extraction/tika-text-extractor.gateway.impl"
 import { BullMqDocumentQueueGateway } from "@/infrastructure/queue/bullmq-document-queue.gateway.impl"
 import { R2StorageGateway } from "@/infrastructure/storage/r2-storage.gateway.impl"
+import { DrizzleLlmUsageRepository } from "@/infrastructure/usage/drizzle-llm-usage.repository.impl"
 import { DrizzleInvitationRepository } from "@/infrastructure/workspaces/drizzle-invitation.repository.impl"
 import { DrizzleWorkspaceRepository } from "@/infrastructure/workspaces/drizzle-workspace.repository.impl"
 
@@ -28,6 +34,17 @@ const storage = new R2StorageGateway({
   bucket: env.R2_BUCKET,
 })
 const documentQueue = new BullMqDocumentQueueGateway(env.JOB_MAX_ATTEMPTS)
+const llmUsageRepo = new DrizzleLlmUsageRepository(db)
+const textExtractor = new TikaTextExtractorGateway({
+  url: env.TIKA_URL,
+  timeoutMs: env.TIKA_TIMEOUT_MS,
+})
+const tokenizer = new TiktokenTokenizer()
+const embeddings = new OpenAiEmbeddingGateway({
+  apiKey: env.OPENAI_API_KEY,
+  model: env.EMBEDDING_MODEL,
+  dimensions: env.EMBEDDING_DIMENSIONS,
+})
 
 const requireMember = new RequireMember(workspaceRepo)
 const getInvitation = new GetInvitation(invitationRepo)
@@ -54,4 +71,18 @@ export const container = {
   ),
   listDocuments: new ListDocuments(requireMember, documentRepo),
   getDownloadUrl: new GetDownloadUrl(requireMember, documentRepo, storage),
+  processDocument: new ProcessDocument(
+    documentRepo,
+    storage,
+    textExtractor,
+    tokenizer,
+    embeddings,
+    llmUsageRepo
+  ),
+  reconcileDocuments: new ReconcileDocuments(
+    documentRepo,
+    storage,
+    documentQueue,
+    env.RECONCILE_STUCK_AFTER_MINUTES
+  ),
 }

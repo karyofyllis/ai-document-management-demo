@@ -1,9 +1,11 @@
-import { and, desc, eq } from "drizzle-orm"
-import { documents, uploadRequests } from "@/db/schema"
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm"
+import { chunks, documents, uploadRequests } from "@/db/schema"
 import { IDocument } from "@/domain/documents/entities/document.entity"
 import {
   ICreateDocumentInput,
   IDocumentRepository,
+  IProcessedDocument,
+  TProcessingStep,
 } from "@/domain/documents/ports/document.repository"
 import { AppError } from "@/domain/shared/app-error"
 import { TDb } from "@/infrastructure/db/client"
@@ -24,6 +26,10 @@ const documentColumns = {
   createdAt: documents.createdAt,
   updatedAt: documents.updatedAt,
 }
+
+// Each row carries a 1536-float vector; keep statements a reasonable size
+const CHUNK_INSERT_BATCH = 100
+const STUCK_SCAN_LIMIT = 500
 
 export class DrizzleDocumentRepository implements IDocumentRepository {
   constructor(private readonly db: TDb) {}
@@ -112,5 +118,81 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
       .from(documents)
       .where(eq(documents.workspaceId, workspaceId))
       .orderBy(desc(documents.createdAt))
+  }
+
+  async startStep(workspaceId: string, id: string, step: TProcessingStep) {
+    await this.db
+      .update(documents)
+      .set({
+        status: step,
+        error: null,
+        ...(step === "extracting" && {
+          attempts: sql`${documents.attempts} + 1`,
+        }),
+      })
+      .where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, id)))
+  }
+
+  async markFailed(workspaceId: string, id: string, error: string) {
+    await this.db
+      .update(documents)
+      .set({ status: "failed", error: error.slice(0, 500) })
+      .where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, id)))
+  }
+
+  async replaceChunksAndMarkReady(
+    workspaceId: string,
+    id: string,
+    processed: IProcessedDocument
+  ) {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(chunks)
+        .where(
+          and(eq(chunks.workspaceId, workspaceId), eq(chunks.documentId, id))
+        )
+
+      for (let i = 0; i < processed.chunks.length; i += CHUNK_INSERT_BATCH) {
+        const batch = processed.chunks.slice(i, i + CHUNK_INSERT_BATCH)
+
+        await tx.insert(chunks).values(
+          batch.map((c) => ({
+            documentId: id,
+            workspaceId,
+            ordinal: c.ordinal,
+            page: c.page,
+            content: c.content,
+            tokenCount: c.tokenCount,
+            embedding: c.embedding,
+          }))
+        )
+      }
+
+      await tx
+        .update(documents)
+        .set({ status: "ready", error: null, pageCount: processed.pageCount })
+        .where(
+          and(eq(documents.workspaceId, workspaceId), eq(documents.id, id))
+        )
+    })
+  }
+
+  // Not scoped by workspace on purpose: the reconciliation job scans all of them
+  async findStuck(updatedBefore: Date) {
+    return await this.db
+      .select({
+        id: documents.id,
+        workspaceId: documents.workspaceId,
+        status: documents.status,
+      })
+      .from(documents)
+      .where(
+        and(
+          inArray(documents.status, ["uploaded", "extracting", "embedding"]),
+          lt(documents.updatedAt, updatedBefore)
+        )
+      )
+      .orderBy(asc(documents.updatedAt))
+      .limit(STUCK_SCAN_LIMIT)
   }
 }

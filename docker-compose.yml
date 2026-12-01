@@ -25,7 +25,8 @@ services:
       retries: 10
 
   tika:
-    image: apache/tika:latest-full
+    # Adds Greek OCR + tika-config.json (Tika 4 ignores X-Tika-OCR* headers)
+    build: ./docker/tika
     ports: ["9998:9998"]
 
   migrate:

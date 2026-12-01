@@ -35,4 +35,20 @@ export class BullMqDocumentQueueGateway implements IDocumentQueueGateway {
       removeOnFail: 5000,
     })
   }
+
+  async requeueProcessing(input: IProcessDocumentInput) {
+    const job = await this.getQueue().getJob(input.documentId)
+
+    if (job) {
+      const state = await job.getState()
+
+      // Waiting, delayed or active: it will run (or is running) anyway
+      if (state !== "completed" && state !== "failed") return
+
+      // A finished job with the same id would make the add below a no-op
+      await job.remove()
+    }
+
+    await this.enqueueProcessing(input)
+  }
 }

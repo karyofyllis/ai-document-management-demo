@@ -16,7 +16,7 @@ export const env = createEnv({
     REDIS_URL: z.url().default("redis://localhost:6379"),
 
     TIKA_URL: z.url().default("http://localhost:9998"),
-    OCR_LANGUAGES: z.string().default("eng+ell"),
+    TIKA_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
 
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url().default("http://localhost:3000"),
@@ -27,8 +27,9 @@ export const env = createEnv({
     R2_BUCKET: z.string().default("docvault-dev"),
     UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(26214400),
 
-    // Optional until Phase 3/5 need them
-    OPENAI_API_KEY: z.string().optional(),
+    // Embeddings (worker, and query embeddings in Phase 5)
+    OPENAI_API_KEY: z.string().min(1),
+    // Optional until Phase 5 needs it
     ANTHROPIC_API_KEY: z.string().optional(),
     EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
     // Must match the vector(1536) column in db/schema.ts
