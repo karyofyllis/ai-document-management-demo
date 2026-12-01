@@ -12,6 +12,7 @@ import {
   FakeWorkspaceRepository,
   makeActor,
 } from "@/domain/workspaces/testing/fakes"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
 
 const MAX_BYTES = 1000
@@ -35,7 +36,7 @@ describe("RequestUpload", () => {
     repo = new FakeDocumentRepository()
     storage = new FakeStorageGateway()
     useCase = new RequestUpload(
-      new RequireMember(workspaceRepo),
+      new AllowedDocuments(new RequireMember(workspaceRepo)),
       repo,
       storage,
       MAX_BYTES
@@ -43,6 +44,7 @@ describe("RequestUpload", () => {
 
     workspaceRepo.addMember("ws-1", "member", "member")
     workspaceRepo.addMember("ws-1", "viewer", "viewer")
+    workspaceRepo.addMember("ws-1", "other", "member")
     workspaceRepo.addMember("ws-2", "member", "member")
   })
 
@@ -144,6 +146,23 @@ describe("RequestUpload", () => {
     expect(second.document.id).toBe(first.document.id)
     expect(second.deduplicated).toBe(true)
     expect(second.upload).toBeNull()
+  })
+
+  it("does not reveal a restricted copy the user cannot read", async () => {
+    const first = await useCase.execute(
+      makeActor("member"),
+      "ws-1",
+      pdf(),
+      "key-1"
+    )
+
+    await repo.updateSharing("ws-1", first.document.id, "restricted", [])
+
+    const attempt = useCase.execute(makeActor("other"), "ws-1", pdf(), "key-2")
+
+    await expect(attempt).rejects.toMatchObject({ status: 409 })
+    await expect(attempt).rejects.not.toHaveProperty("documentId")
+    expect(await repo.findUploadRequest("other", "key-2")).toBeNull()
   })
 
   it("hands out a new URL when the earlier upload never arrived", async () => {

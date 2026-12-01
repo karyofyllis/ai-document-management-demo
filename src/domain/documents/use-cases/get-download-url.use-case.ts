@@ -2,11 +2,11 @@ import { AppError } from "@/domain/shared/app-error"
 import { IActor } from "@/domain/shared/actor"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
-import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 
 export class GetDownloadUrl {
   constructor(
-    private readonly requireMember: RequireMember,
+    private readonly allowedDocuments: AllowedDocuments,
     private readonly repo: IDocumentRepository,
     private readonly storage: IStorageGateway
   ) {}
@@ -16,9 +16,14 @@ export class GetDownloadUrl {
     workspaceId: string,
     documentId: string
   ): Promise<string> {
-    await this.requireMember.execute(workspaceId, actor.id, "viewer")
+    const scope = await this.allowedDocuments.execute(
+      actor,
+      workspaceId,
+      "viewer"
+    )
 
-    const document = await this.repo.findById(workspaceId, documentId)
+    // Not allowed looks the same as missing
+    const document = await this.repo.findReadable(scope, documentId)
     if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")
 
     return await this.storage.createDownloadUrl(document.r2Key, document.title)

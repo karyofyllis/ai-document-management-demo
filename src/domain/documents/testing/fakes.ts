@@ -1,5 +1,14 @@
 import { IChunkWithEmbedding } from "@/domain/documents/entities/chunk.entity"
-import { IDocument } from "@/domain/documents/entities/document.entity"
+import {
+  canManageDocument,
+  canReadDocument,
+  IDocumentGrant,
+  IReaderScope,
+} from "@/domain/documents/entities/document-access.entity"
+import {
+  IDocument,
+  TDocumentVisibility,
+} from "@/domain/documents/entities/document.entity"
 import {
   IDocumentQueueGateway,
   IProcessDocumentInput,
@@ -35,6 +44,7 @@ export class FakeDocumentRepository implements IDocumentRepository {
   chunks = new Map<string, IChunkWithEmbedding[]>()
   attempts = new Map<string, number>()
   statusHistory: string[] = []
+  grants = new Map<string, IDocumentGrant[]>()
 
   private update(workspaceId: string, id: string, patch: Partial<IDocument>) {
     const document = this.documents.find(
@@ -105,8 +115,48 @@ export class FakeDocumentRepository implements IDocumentRepository {
     if (!this.uploadRequests.has(key)) this.uploadRequests.set(key, documentId)
   }
 
-  async list(workspaceId: string) {
-    return this.documents.filter((d) => d.workspaceId === workspaceId)
+  // Same rules as the SQL in the Drizzle repository
+  private toReadable(scope: IReaderScope, document: IDocument) {
+    const grants = this.grants.get(document.id) ?? []
+    if (!canReadDocument(scope, document, grants)) return null
+
+    return {
+      ...document,
+      canManage: canManageDocument(scope, document, grants),
+    }
+  }
+
+  async listReadable(scope: IReaderScope) {
+    return this.documents
+      .map((d) => this.toReadable(scope, d))
+      .filter((d) => d !== null)
+  }
+
+  async findReadable(scope: IReaderScope, id: string) {
+    const document = await this.findById(scope.workspaceId, id)
+    if (!document) return null
+
+    return this.toReadable(scope, document)
+  }
+
+  async findGrants(workspaceId: string, documentId: string) {
+    const document = await this.findById(workspaceId, documentId)
+    if (!document) return []
+
+    return this.grants.get(documentId) ?? []
+  }
+
+  async updateSharing(
+    workspaceId: string,
+    documentId: string,
+    visibility: TDocumentVisibility,
+    grants: IDocumentGrant[]
+  ) {
+    const document = await this.findById(workspaceId, documentId)
+    if (!document) return
+
+    document.visibility = visibility
+    this.grants.set(documentId, grants)
   }
 
   async startStep(workspaceId: string, id: string, step: TProcessingStep) {

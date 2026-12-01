@@ -4,11 +4,11 @@ import { IDocument } from "@/domain/documents/entities/document.entity"
 import { IDocumentQueueGateway } from "@/domain/documents/ports/document-queue.gateway"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
-import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 
 export class CompleteUpload {
   constructor(
-    private readonly requireMember: RequireMember,
+    private readonly allowedDocuments: AllowedDocuments,
     private readonly repo: IDocumentRepository,
     private readonly storage: IStorageGateway,
     private readonly queue: IDocumentQueueGateway
@@ -19,9 +19,13 @@ export class CompleteUpload {
     workspaceId: string,
     documentId: string
   ): Promise<IDocument> {
-    await this.requireMember.execute(workspaceId, actor.id, "member")
+    const scope = await this.allowedDocuments.execute(
+      actor,
+      workspaceId,
+      "member"
+    )
 
-    const document = await this.repo.findById(workspaceId, documentId)
+    const document = await this.repo.findReadable(scope, documentId)
     if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")
 
     // Already picked up by the worker: nothing to do

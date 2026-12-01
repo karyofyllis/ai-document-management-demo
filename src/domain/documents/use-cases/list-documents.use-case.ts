@@ -1,18 +1,24 @@
 import { IActor } from "@/domain/shared/actor"
-import { IDocument } from "@/domain/documents/entities/document.entity"
+import { IReadableDocument } from "@/domain/documents/entities/document-access.entity"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
-import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 
-// ACL filtering (restricted documents) arrives in Phase 4
 export class ListDocuments {
   constructor(
-    private readonly requireMember: RequireMember,
+    private readonly allowedDocuments: AllowedDocuments,
     private readonly repo: IDocumentRepository
   ) {}
 
-  async execute(actor: IActor, workspaceId: string): Promise<IDocument[]> {
-    await this.requireMember.execute(workspaceId, actor.id, "viewer")
+  async execute(
+    actor: IActor,
+    workspaceId: string
+  ): Promise<IReadableDocument[]> {
+    const scope = await this.allowedDocuments.execute(
+      actor,
+      workspaceId,
+      "viewer"
+    )
 
-    return await this.repo.list(workspaceId)
+    return await this.repo.listReadable(scope)
   }
 }

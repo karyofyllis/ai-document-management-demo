@@ -1,10 +1,13 @@
 import { env } from "@/core/env"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use-case"
+import { GetDocumentSharing } from "@/domain/documents/use-cases/get-document-sharing.use-case"
 import { GetDownloadUrl } from "@/domain/documents/use-cases/get-download-url.use-case"
 import { ListDocuments } from "@/domain/documents/use-cases/list-documents.use-case"
 import { ProcessDocument } from "@/domain/documents/use-cases/process-document.use-case"
 import { ReconcileDocuments } from "@/domain/documents/use-cases/reconcile-documents.use-case"
 import { RequestUpload } from "@/domain/documents/use-cases/request-upload.use-case"
+import { UpdateDocumentSharing } from "@/domain/documents/use-cases/update-document-sharing.use-case"
 import { AcceptInvitation } from "@/domain/workspaces/use-cases/accept-invitation.use-case"
 import { CreateWorkspace } from "@/domain/workspaces/use-cases/create-workspace.use-case"
 import { GetInvitation } from "@/domain/workspaces/use-cases/get-invitation.use-case"
@@ -48,29 +51,37 @@ const embeddings = new OpenAiEmbeddingGateway({
 
 const requireMember = new RequireMember(workspaceRepo)
 const getInvitation = new GetInvitation(invitationRepo)
+const allowedDocuments = new AllowedDocuments(requireMember)
 
 export const container = {
   requireMember,
   getInvitation,
+  allowedDocuments,
   createWorkspace: new CreateWorkspace(workspaceRepo),
   listMyWorkspaces: new ListMyWorkspaces(workspaceRepo),
   listMembers: new ListMembers(requireMember, workspaceRepo),
   inviteMember: new InviteMember(requireMember, workspaceRepo, invitationRepo),
   acceptInvitation: new AcceptInvitation(getInvitation, invitationRepo),
   requestUpload: new RequestUpload(
-    requireMember,
+    allowedDocuments,
     documentRepo,
     storage,
     env.UPLOAD_MAX_BYTES
   ),
   completeUpload: new CompleteUpload(
-    requireMember,
+    allowedDocuments,
     documentRepo,
     storage,
     documentQueue
   ),
-  listDocuments: new ListDocuments(requireMember, documentRepo),
-  getDownloadUrl: new GetDownloadUrl(requireMember, documentRepo, storage),
+  listDocuments: new ListDocuments(allowedDocuments, documentRepo),
+  getDownloadUrl: new GetDownloadUrl(allowedDocuments, documentRepo, storage),
+  getDocumentSharing: new GetDocumentSharing(allowedDocuments, documentRepo),
+  updateDocumentSharing: new UpdateDocumentSharing(
+    allowedDocuments,
+    documentRepo,
+    workspaceRepo
+  ),
   processDocument: new ProcessDocument(
     documentRepo,
     storage,

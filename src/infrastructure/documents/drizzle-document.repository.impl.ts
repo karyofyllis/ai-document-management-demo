@@ -1,6 +1,21 @@
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm"
-import { chunks, documents, uploadRequests } from "@/db/schema"
-import { IDocument } from "@/domain/documents/entities/document.entity"
+import { and, asc, desc, eq, exists, inArray, lt, or, sql } from "drizzle-orm"
+import {
+  chunks,
+  documentPermissions,
+  documents,
+  uploadRequests,
+} from "@/db/schema"
+import {
+  IDocumentGrant,
+  IReadableDocument,
+  IReaderScope,
+  rolesCoveredBy,
+  TGrantAccess,
+} from "@/domain/documents/entities/document-access.entity"
+import {
+  IDocument,
+  TDocumentVisibility,
+} from "@/domain/documents/entities/document.entity"
 import {
   ICreateDocumentInput,
   IDocumentRepository,
@@ -26,6 +41,47 @@ const documentColumns = {
   createdAt: documents.createdAt,
   updatedAt: documents.updatedAt,
 }
+
+// A grant on this document row that applies to the reader
+const matchingGrant = (scope: IReaderScope, access?: TGrantAccess) =>
+  exists(
+    sql`(select 1 from ${documentPermissions} where ${and(
+      eq(documentPermissions.documentId, documents.id),
+      or(
+        and(
+          eq(documentPermissions.subjectType, "user"),
+          eq(documentPermissions.subjectId, scope.userId)
+        ),
+        and(
+          eq(documentPermissions.subjectType, "role"),
+          inArray(documentPermissions.subjectId, rolesCoveredBy(scope.role))
+        )
+      ),
+      access && eq(documentPermissions.access, access)
+    )})`
+  )
+
+// SQL twin of canReadDocument; Phase 5 search reuses it inside the vector query
+export const readableWhere = (scope: IReaderScope) =>
+  and(
+    eq(documents.workspaceId, scope.workspaceId),
+    scope.seesAll
+      ? undefined
+      : or(
+          eq(documents.visibility, "workspace"),
+          eq(documents.uploadedBy, scope.userId),
+          matchingGrant(scope)
+        )
+  )
+
+// SQL twin of canManageDocument
+const canManageSelect = (scope: IReaderScope) =>
+  scope.seesAll
+    ? sql<boolean>`true`
+    : sql<boolean>`(${or(
+        eq(documents.uploadedBy, scope.userId),
+        matchingGrant(scope, "manage")
+      )})`
 
 // Each row carries a 1536-float vector; keep statements a reasonable size
 const CHUNK_INSERT_BATCH = 100
@@ -112,12 +168,79 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
       })
   }
 
-  async list(workspaceId: string) {
+  async listReadable(scope: IReaderScope): Promise<IReadableDocument[]> {
     return await this.db
-      .select(documentColumns)
+      .select({ ...documentColumns, canManage: canManageSelect(scope) })
       .from(documents)
-      .where(eq(documents.workspaceId, workspaceId))
+      .where(readableWhere(scope))
       .orderBy(desc(documents.createdAt))
+  }
+
+  async findReadable(
+    scope: IReaderScope,
+    id: string
+  ): Promise<IReadableDocument | null> {
+    const [row] = await this.db
+      .select({ ...documentColumns, canManage: canManageSelect(scope) })
+      .from(documents)
+      .where(and(readableWhere(scope), eq(documents.id, id)))
+      .limit(1)
+
+    return row ?? null
+  }
+
+  async findGrants(
+    workspaceId: string,
+    documentId: string
+  ): Promise<IDocumentGrant[]> {
+    return await this.db
+      .select({
+        subjectType: documentPermissions.subjectType,
+        subjectId: documentPermissions.subjectId,
+        access: documentPermissions.access,
+      })
+      .from(documentPermissions)
+      .innerJoin(documents, eq(documents.id, documentPermissions.documentId))
+      .where(
+        and(
+          eq(documents.workspaceId, workspaceId),
+          eq(documentPermissions.documentId, documentId)
+        )
+      )
+      .orderBy(asc(documentPermissions.createdAt))
+  }
+
+  async updateSharing(
+    workspaceId: string,
+    documentId: string,
+    visibility: TDocumentVisibility,
+    grants: IDocumentGrant[]
+  ) {
+    await this.db.transaction(async (tx) => {
+      // Locks the row, so two concurrent shares apply one after the other
+      const [updated] = await tx
+        .update(documents)
+        .set({ visibility })
+        .where(
+          and(
+            eq(documents.workspaceId, workspaceId),
+            eq(documents.id, documentId)
+          )
+        )
+        .returning({ id: documents.id })
+
+      if (!updated) throw new AppError("NOT_FOUND", 404, "Document not found")
+
+      await tx
+        .delete(documentPermissions)
+        .where(eq(documentPermissions.documentId, documentId))
+
+      if (grants.length === 0) return
+
+      await tx
+        .insert(documentPermissions)
+        .values(grants.map((g) => ({ ...g, documentId })))
+    })
   }
 
   async startStep(workspaceId: string, id: string, step: TProcessingStep) {

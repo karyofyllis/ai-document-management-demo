@@ -10,7 +10,7 @@ import {
   IPresignedUpload,
   IStorageGateway,
 } from "@/domain/documents/ports/storage.gateway"
-import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
 
@@ -30,7 +30,7 @@ export interface IRequestUploadResult {
 
 export class RequestUpload {
   constructor(
-    private readonly requireMember: RequireMember,
+    private readonly allowedDocuments: AllowedDocuments,
     private readonly repo: IDocumentRepository,
     private readonly storage: IStorageGateway,
     private readonly maxBytes: number
@@ -42,7 +42,11 @@ export class RequestUpload {
     request: IRequestUploadRequest,
     idempotencyKey: string
   ): Promise<IRequestUploadResult> {
-    await this.requireMember.execute(workspaceId, actor.id, "member")
+    const scope = await this.allowedDocuments.execute(
+      actor,
+      workspaceId,
+      "member"
+    )
 
     const sha256 = request.sha256.toLowerCase()
 
@@ -66,7 +70,7 @@ export class RequestUpload {
         throw new AppError("CONFLICT", 409, "Idempotency key already used")
       }
 
-      const document = await this.repo.findById(workspaceId, replay.documentId)
+      const document = await this.repo.findReadable(scope, replay.documentId)
       if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")
 
       return await this.withUploadUrl(document, true)
@@ -74,6 +78,16 @@ export class RequestUpload {
 
     const existing = await this.repo.findBySha256(workspaceId, sha256)
     if (existing) {
+      // Restricted copy the user may not see: say no more than "it exists"
+      const readable = await this.repo.findReadable(scope, existing.id)
+      if (!readable) {
+        throw new AppError(
+          "CONFLICT",
+          409,
+          "This file already exists in the workspace"
+        )
+      }
+
       await this.repo.recordUploadRequest(actor.id, idempotencyKey, existing.id)
 
       return await this.withUploadUrl(existing, true)

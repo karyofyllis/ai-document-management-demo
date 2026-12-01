@@ -11,6 +11,7 @@ import {
   FakeWorkspaceRepository,
   makeActor,
 } from "@/domain/workspaces/testing/fakes"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
 
 describe("CompleteUpload", () => {
@@ -27,7 +28,7 @@ describe("CompleteUpload", () => {
     storage = new FakeStorageGateway()
     queue = new FakeDocumentQueue()
     useCase = new CompleteUpload(
-      new RequireMember(workspaceRepo),
+      new AllowedDocuments(new RequireMember(workspaceRepo)),
       repo,
       storage,
       queue

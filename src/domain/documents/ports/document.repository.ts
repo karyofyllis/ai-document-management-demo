@@ -1,7 +1,13 @@
 import { IChunkWithEmbedding } from "@/domain/documents/entities/chunk.entity"
 import {
+  IDocumentGrant,
+  IReadableDocument,
+  IReaderScope,
+} from "@/domain/documents/entities/document-access.entity"
+import {
   IDocument,
   TDocumentStatus,
+  TDocumentVisibility,
 } from "@/domain/documents/entities/document.entity"
 
 export interface ICreateDocumentInput {
@@ -47,7 +53,20 @@ export interface IDocumentRepository {
     idempotencyKey: string,
     documentId: string
   ): Promise<void>
-  list(workspaceId: string): Promise<IDocument[]>
+  // ACL-filtered reads: only documents the reader may see
+  listReadable(scope: IReaderScope): Promise<IReadableDocument[]>
+  findReadable(
+    scope: IReaderScope,
+    id: string
+  ): Promise<IReadableDocument | null>
+  findGrants(workspaceId: string, documentId: string): Promise<IDocumentGrant[]>
+  // One transaction: set visibility and replace all grants
+  updateSharing(
+    workspaceId: string,
+    documentId: string,
+    visibility: TDocumentVisibility,
+    grants: IDocumentGrant[]
+  ): Promise<void>
   // "extracting" also counts a new processing attempt
   startStep(
     workspaceId: string,
