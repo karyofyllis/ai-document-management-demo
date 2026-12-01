@@ -40,7 +40,8 @@ scattered through the code.
   questions. The app and worker both refuse to start without it.
 - Phase 5: `ANTHROPIC_API_KEY` is required while `CHAT_PROVIDER=anthropic` (the default); with
   `CHAT_PROVIDER=openai` the chat model uses `OPENAI_API_KEY`. `CHAT_MODEL`, `CHAT_TEMPERATURE` (0.2)
-  and `CHAT_MAX_TOKENS` (800) configure the Ask answer.
+  and `CHAT_MAX_TOKENS` (800) configure the Ask answer. `CHAT_TEMPERATURE` applies to OpenAI only;
+  Claude 5 models ignore it, so it is not sent.
 
 ## Adding a variable (checklist)
 1. Add it to the schema in `src/core/env.ts` (type, default).

@@ -65,7 +65,11 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
       model: this.model,
       instructions: input.instructions,
       prompt: input.prompt,
-      temperature: this.config.temperature,
+      // Claude 5 models ignore temperature and the SDK warns on every call
+      temperature:
+        this.config.provider === "anthropic"
+          ? undefined
+          : this.config.temperature,
       maxOutputTokens: this.config.maxOutputTokens,
       abortSignal: input.abortSignal,
       maxRetries: 1,
