@@ -1,0 +1,40 @@
+import { beforeEach, describe, expect, it } from "vitest"
+import { FakeWorkspaceRepository } from "@/domain/workspaces/testing/fakes"
+import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+
+describe("RequireMember", () => {
+  let repo: FakeWorkspaceRepository
+  let useCase: RequireMember
+
+  beforeEach(() => {
+    repo = new FakeWorkspaceRepository()
+    useCase = new RequireMember(repo)
+
+    repo.addMember("ws-1", "admin", "admin")
+    repo.addMember("ws-1", "viewer", "viewer")
+  })
+
+  it("returns the member when the role is high enough", async () => {
+    const member = await useCase.execute("ws-1", "admin", "member")
+
+    expect(member.role).toBe("admin")
+  })
+
+  it("rejects a lower role with 403", async () => {
+    await expect(
+      useCase.execute("ws-1", "viewer", "member")
+    ).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" })
+  })
+
+  it("hides the workspace from non-members with 404", async () => {
+    await expect(
+      useCase.execute("ws-1", "stranger", "viewer")
+    ).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" })
+  })
+
+  it("does not leak membership across workspaces", async () => {
+    await expect(
+      useCase.execute("ws-2", "admin", "viewer")
+    ).rejects.toMatchObject({ status: 404 })
+  })
+})
