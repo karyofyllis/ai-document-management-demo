@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm"
 import {
+  AnyPgColumn,
   bigint,
+  boolean,
   customType,
   index,
   integer,
@@ -60,6 +62,56 @@ export const permissionAccess = pgEnum("permission_access", ["read", "manage"])
 
 export const llmUsageKind = pgEnum("llm_usage_kind", ["embed", "chat"])
 
+export const folders = pgTable(
+  "folders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    // null = workspace root; only empty folders can be deleted
+    parentId: uuid("parent_id").references((): AnyPgColumn => folders.id, {
+      onDelete: "no action",
+    }),
+    name: text("name").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id),
+    // Effective ACL, copied from the parent while inherits_acl is true
+    visibility: documentVisibility("visibility").default("workspace").notNull(),
+    inheritsAcl: boolean("inherits_acl").default(false).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("folders_workspace_parent_idx").on(t.workspaceId, t.parentId),
+    // Sibling names are unique, ignoring case (root and nested separately)
+    uniqueIndex("folders_root_name_uidx")
+      .on(t.workspaceId, sql`lower(${t.name})`)
+      .where(sql`${t.parentId} is null`),
+    uniqueIndex("folders_parent_name_uidx")
+      .on(t.parentId, sql`lower(${t.name})`)
+      .where(sql`${t.parentId} is not null`),
+  ]
+)
+
+export const folderPermissions = pgTable(
+  "folder_permissions",
+  {
+    folderId: uuid("folder_id")
+      .notNull()
+      .references(() => folders.id, { onDelete: "cascade" }),
+    subjectType: permissionSubjectType("subject_type").notNull(),
+    // user id or role name, depending on subject_type
+    subjectId: text("subject_id").notNull(),
+    access: permissionAccess("access").default("read").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.folderId, t.subjectType, t.subjectId] }),
+    index("folder_permissions_subject_idx").on(t.subjectType, t.subjectId),
+  ]
+)
+
 export const documents = pgTable(
   "documents",
   {
@@ -75,7 +127,13 @@ export const documents = pgTable(
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
     sha256: text("sha256").notNull(),
     r2Key: text("r2_key").notNull(),
+    // null = workspace root
+    folderId: uuid("folder_id").references(() => folders.id, {
+      onDelete: "no action",
+    }),
+    // Effective ACL, copied from the folder while inherits_acl is true
     visibility: documentVisibility("visibility").default("workspace").notNull(),
+    inheritsAcl: boolean("inherits_acl").default(false).notNull(),
     status: documentStatus("status").default("uploaded").notNull(),
     attempts: integer("attempts").default(0).notNull(),
     error: text("error"),
@@ -84,6 +142,7 @@ export const documents = pgTable(
   },
   (t) => [
     uniqueIndex("documents_workspace_sha256_uidx").on(t.workspaceId, t.sha256),
+    index("documents_workspace_folder_idx").on(t.workspaceId, t.folderId),
     index("documents_workspace_status_updated_idx").on(
       t.workspaceId,
       t.status,
