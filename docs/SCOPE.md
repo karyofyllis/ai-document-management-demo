@@ -19,7 +19,9 @@ observability. Minimal UI, solid backend.
 4. **ACL**: document visibility `workspace` (all members) or `restricted` (explicit users/roles).
    Enforced in use cases and in vector search.
 5. **Ask (RAG)**: question → hybrid search (vector + full-text) over allowed chunks → LLM answer,
-   streamed, with citations (document + page/chunk). Stop button.
+   streamed, with citations (document + page/chunk). Stop button. Conversations are saved per
+   user (private, not shared) and reopened from "Recent chats"; each question is still answered
+   on its own.
 6. **Rate limiting**: token bucket in Redis. Per user for uploads and asks; for asks, budget in
    LLM tokens (reserve before, reconcile after). 429 + Retry-After.
 7. **Audit log**: who uploaded, viewed, downloaded, asked, changed permissions.
