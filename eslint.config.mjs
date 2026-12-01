@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated / vendored
     "components/ui/**",
+    "hooks/use-mobile.ts",
     "db/migrations/**",
   ]),
   // Config is read only through core/env.ts
