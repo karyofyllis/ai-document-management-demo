@@ -8,6 +8,8 @@
 - **Storage**: Cloudflare **R2** via the S3 API (`@aws-sdk/client-s3` + `s3-request-presigner`).
 - **Queue**: **BullMQ** on **Redis** (AOF on, volume mounted). Separate worker process.
 - **OCR / extraction**: **Apache Tika** server (`apache/tika:latest-full`, includes Tesseract) in Docker.
+  Behind a `TextExtractor` port, so it can be swapped: e.g. LlamaIndex **OCRia** (LlamaParse API,
+  or OCRia-nano-1 on CPU if self-hostable) for better layout/table parsing on complex PDFs.
 - **AI**: Vercel AI SDK. Embeddings `text-embedding-3-small` (1536 dims); chat model via provider
   config (e.g. Claude or GPT). Both behind ports so the provider can change.
 - **Logs**: pino with request id. LLM usage stored per call.
