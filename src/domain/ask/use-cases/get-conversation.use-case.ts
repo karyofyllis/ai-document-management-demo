@@ -1,0 +1,62 @@
+import { IActor } from "@/domain/shared/actor"
+import { AppError } from "@/domain/shared/app-error"
+import {
+  IConversationView,
+  isConversationId,
+  toStoredCitations,
+} from "@/domain/ask/entities/conversation.entity"
+import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
+import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+
+export class GetConversation {
+  constructor(
+    private readonly allowedDocuments: AllowedDocuments,
+    private readonly repo: IConversationRepository,
+    private readonly documentRepo: IDocumentRepository
+  ) {}
+
+  async execute(
+    actor: IActor,
+    workspaceId: string,
+    id: string
+  ): Promise<IConversationView> {
+    const scope = await this.allowedDocuments.execute(
+      actor,
+      workspaceId,
+      "viewer"
+    )
+    if (!isConversationId(id)) {
+      throw new AppError("NOT_FOUND", 404, "Conversation not found")
+    }
+
+    const conversation = await this.repo.findOwned(
+      scope.workspaceId,
+      scope.userId,
+      id
+    )
+    if (!conversation) {
+      throw new AppError("NOT_FOUND", 404, "Conversation not found")
+    }
+
+    const turns = await this.repo.findTurns(scope.workspaceId, id)
+
+    // Access may have changed since the answer was written
+    const citedIds = [
+      ...new Set(turns.flatMap((t) => t.citations.map((c) => c.documentId))),
+    ]
+    const readableIds = new Set(
+      citedIds.length > 0
+        ? await this.documentRepo.findReadableIds(scope, citedIds)
+        : []
+    )
+
+    return {
+      ...conversation,
+      turns: turns.map((t) => ({
+        ...t,
+        citations: toStoredCitations(t.citations, readableIds),
+      })),
+    }
+  }
+}

@@ -1,5 +1,10 @@
 import { IActor } from "@/domain/shared/actor"
 import { AppError } from "@/domain/shared/app-error"
+import {
+  isConversationId,
+  toConversationTitle,
+  TTurnStatus,
+} from "@/domain/ask/entities/conversation.entity"
 import { ICitation, toCitation } from "@/domain/ask/entities/source.entity"
 import {
   ASK_INSTRUCTIONS,
@@ -11,6 +16,7 @@ import {
   IChatModelGateway,
   IChatStream,
 } from "@/domain/ask/ports/chat-model.gateway"
+import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
 import { IRetrieverGateway } from "@/domain/ask/ports/retriever.gateway"
 import { IReaderScope } from "@/domain/documents/entities/document-access.entity"
 import { IEmbeddingGateway } from "@/domain/documents/ports/embedding.gateway"
@@ -22,6 +28,19 @@ export const ASK_QUESTION_MAX_LENGTH = 2000
 const CANDIDATES_PER_SEARCH = 20
 const SOURCES_LIMIT = 8
 const RRF_K = 60
+
+export interface IAskInput {
+  conversationId: string
+  // The chat client's message id: asking again with it overwrites the same turn
+  messageId: string
+  question: string
+}
+
+interface ITurnRef {
+  scope: IReaderScope
+  turnId: string
+  citations: ICitation[]
+}
 
 export interface IAskAnswer {
   citations: ICitation[]
@@ -38,13 +57,14 @@ export class AskQuestion {
     private readonly embeddings: IEmbeddingGateway,
     private readonly retriever: IRetrieverGateway,
     private readonly chatModel: IChatModelGateway,
-    private readonly usageRepo: ILlmUsageRepository
+    private readonly usageRepo: ILlmUsageRepository,
+    private readonly conversationRepo: IConversationRepository
   ) {}
 
   async execute(
     actor: IActor,
     workspaceId: string,
-    question: string,
+    input: IAskInput,
     abortSignal?: AbortSignal
   ): Promise<IAskAnswer> {
     const scope = await this.allowedDocuments.execute(
@@ -53,7 +73,11 @@ export class AskQuestion {
       "viewer"
     )
 
-    const trimmed = question.trim()
+    if (!isConversationId(input.conversationId) || !input.messageId) {
+      throw new AppError("BAD_REQUEST", 400, "Invalid conversation")
+    }
+
+    const trimmed = input.question.trim()
     if (!trimmed || trimmed.length > ASK_QUESTION_MAX_LENGTH) {
       throw new AppError(
         "BAD_REQUEST",
@@ -61,6 +85,14 @@ export class AskQuestion {
         "Ask a question up to 2000 characters"
       )
     }
+
+    await this.ensureConversation(scope, input.conversationId, trimmed)
+    const turnId = await this.conversationRepo.startTurn({
+      workspaceId,
+      conversationId: input.conversationId,
+      clientMessageId: input.messageId,
+      question: trimmed,
+    })
 
     const embedded = await this.embeddings.embed([trimmed])
     await this.recordUsage({
@@ -89,8 +121,16 @@ export class AskQuestion {
     })
 
     if (sources.length === 0) {
+      await this.finishTurn(scope, turnId, {
+        answer: NOT_FOUND_ANSWER,
+        citations: [],
+        status: "complete",
+      })
+
       return { citations: [], textStream: single(NOT_FOUND_ANSWER) }
     }
+
+    const citations = sources.map((s, index) => toCitation(s, index + 1))
 
     const chat = this.chatModel.stream({
       instructions: ASK_INSTRUCTIONS,
@@ -99,16 +139,64 @@ export class AskQuestion {
     })
 
     return {
-      citations: sources.map((s, index) => toCitation(s, index + 1)),
-      textStream: this.recordChatUsageAfter(chat, scope),
+      citations,
+      textStream: this.saveAfter(
+        chat,
+        { scope, turnId, citations },
+        abortSignal
+      ),
     }
   }
 
+  // A chat id that exists but is not this user's in this workspace is a 404
+  private async ensureConversation(
+    scope: IReaderScope,
+    conversationId: string,
+    question: string
+  ) {
+    const owned = await this.conversationRepo.findOwned(
+      scope.workspaceId,
+      scope.userId,
+      conversationId
+    )
+    if (owned) return
+
+    const existing = await this.conversationRepo.findById(conversationId)
+    if (existing) {
+      throw new AppError("NOT_FOUND", 404, "Conversation not found")
+    }
+
+    await this.conversationRepo.create({
+      id: conversationId,
+      workspaceId: scope.workspaceId,
+      userId: scope.userId,
+      title: toConversationTitle(question),
+    })
+  }
+
   // Runs the finally block on completion, error and when the reader stops early
-  private async *recordChatUsageAfter(chat: IChatStream, scope: IReaderScope) {
+  private async *saveAfter(
+    chat: IChatStream,
+    turn: ITurnRef,
+    abortSignal?: AbortSignal
+  ) {
+    const { scope, turnId, citations } = turn
+    let answer = ""
+    let status: TTurnStatus = "stopped"
+
     try {
-      yield* chat.textStream
+      for await (const delta of chat.textStream) {
+        answer += delta
+        yield delta
+      }
+
+      status = abortSignal?.aborted ? "stopped" : "complete"
+    } catch (error) {
+      status = abortSignal?.aborted ? "stopped" : "failed"
+      throw error
     } finally {
+      await this.finishTurn(scope, turnId, { answer, citations, status })
+
       const usage = await chat.usage.catch(() => null)
 
       if (usage) {
@@ -120,6 +208,17 @@ export class AskQuestion {
         })
       }
     }
+  }
+
+  // The answer was already streamed: a failed save must not turn it into an error
+  private async finishTurn(
+    scope: IReaderScope,
+    turnId: string,
+    input: Parameters<IConversationRepository["finishTurn"]>[2]
+  ) {
+    await this.conversationRepo
+      .finishTurn(scope.workspaceId, turnId, input)
+      .catch(() => undefined)
   }
 
   // Usage is bookkeeping: a failed insert must not break the answer

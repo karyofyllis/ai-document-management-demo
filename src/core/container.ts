@@ -1,5 +1,8 @@
 import { env } from "@/core/env"
 import { AskQuestion } from "@/domain/ask/use-cases/ask-question.use-case"
+import { DeleteConversation } from "@/domain/ask/use-cases/delete-conversation.use-case"
+import { GetConversation } from "@/domain/ask/use-cases/get-conversation.use-case"
+import { ListConversations } from "@/domain/ask/use-cases/list-conversations.use-case"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use-case"
 import { GetDocumentSharing } from "@/domain/documents/use-cases/get-document-sharing.use-case"
@@ -19,6 +22,7 @@ import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-
 import { AiSdkChatModelGateway } from "@/infrastructure/ai/ai-sdk-chat-model.gateway.impl"
 import { OpenAiEmbeddingGateway } from "@/infrastructure/ai/openai-embedding.gateway.impl"
 import { TiktokenTokenizer } from "@/infrastructure/ai/tiktoken-tokenizer.impl"
+import { DrizzleConversationRepository } from "@/infrastructure/ask/drizzle-conversation.repository.impl"
 import { DrizzleRetrieverGateway } from "@/infrastructure/ask/drizzle-retriever.gateway.impl"
 import { db } from "@/infrastructure/db/client"
 import { DrizzleDocumentRepository } from "@/infrastructure/documents/drizzle-document.repository.impl"
@@ -52,6 +56,7 @@ const embeddings = new OpenAiEmbeddingGateway({
   dimensions: env.EMBEDDING_DIMENSIONS,
 })
 const retriever = new DrizzleRetrieverGateway(db)
+const conversationRepo = new DrizzleConversationRepository(db)
 const chatModel = new AiSdkChatModelGateway({
   provider: env.CHAT_PROVIDER,
   model: env.CHAT_MODEL,
@@ -107,7 +112,18 @@ export const container = {
     embeddings,
     retriever,
     chatModel,
-    llmUsageRepo
+    llmUsageRepo,
+    conversationRepo
+  ),
+  listConversations: new ListConversations(allowedDocuments, conversationRepo),
+  getConversation: new GetConversation(
+    allowedDocuments,
+    conversationRepo,
+    documentRepo
+  ),
+  deleteConversation: new DeleteConversation(
+    allowedDocuments,
+    conversationRepo
   ),
   reconcileDocuments: new ReconcileDocuments(
     documentRepo,

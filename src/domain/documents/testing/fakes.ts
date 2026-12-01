@@ -139,6 +139,12 @@ export class FakeDocumentRepository implements IDocumentRepository {
     return this.toReadable(scope, document)
   }
 
+  async findReadableIds(scope: IReaderScope, ids: string[]) {
+    const readable = await this.listReadable(scope)
+
+    return readable.filter((d) => ids.includes(d.id)).map((d) => d.id)
+  }
+
   async findGrants(workspaceId: string, documentId: string) {
     const document = await this.findById(workspaceId, documentId)
     if (!document) return []

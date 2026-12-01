@@ -189,6 +189,17 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
     return row ?? null
   }
 
+  async findReadableIds(scope: IReaderScope, ids: string[]) {
+    if (ids.length === 0) return []
+
+    const rows = await this.db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(and(readableWhere(scope), inArray(documents.id, ids)))
+
+    return rows.map((r) => r.id)
+  }
+
   async findGrants(
     workspaceId: string,
     documentId: string

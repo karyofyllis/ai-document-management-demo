@@ -59,6 +59,8 @@ export interface IDocumentRepository {
     scope: IReaderScope,
     id: string
   ): Promise<IReadableDocument | null>
+  // The subset of ids the reader may read
+  findReadableIds(scope: IReaderScope, ids: string[]): Promise<string[]>
   findGrants(workspaceId: string, documentId: string): Promise<IDocumentGrant[]>
   // One transaction: set visibility and replace all grants
   updateSharing(
