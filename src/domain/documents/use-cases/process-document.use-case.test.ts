@@ -52,6 +52,7 @@ describe("ProcessDocument", () => {
       sizeBytes: 500,
       sha256: makeSha("a"),
       r2Key: "ws/ws-1/docs/doc-1/Scan.pdf",
+      folderId: null,
     })
 
     storage.put(document.r2Key, 500)

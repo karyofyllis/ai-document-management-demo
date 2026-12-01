@@ -26,7 +26,11 @@ describe("UpdateDocumentSharing", () => {
       repo,
       fixture.workspaceRepo
     )
-    getSharing = new GetDocumentSharing(fixture.allowedDocuments, repo)
+    getSharing = new GetDocumentSharing(
+      fixture.allowedDocuments,
+      repo,
+      fixture.folderRepo
+    )
   })
 
   it("lets the uploader restrict a document and share it", async () => {

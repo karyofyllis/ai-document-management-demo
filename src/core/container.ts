@@ -4,9 +4,20 @@ import { DeleteConversation } from "@/domain/ask/use-cases/delete-conversation.u
 import { GetConversation } from "@/domain/ask/use-cases/get-conversation.use-case"
 import { ListConversations } from "@/domain/ask/use-cases/list-conversations.use-case"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use-case"
 import { GetDocumentSharing } from "@/domain/documents/use-cases/get-document-sharing.use-case"
 import { GetDownloadUrl } from "@/domain/documents/use-cases/get-download-url.use-case"
+import { CreateFolder } from "@/domain/documents/use-cases/create-folder.use-case"
+import { DeleteFolder } from "@/domain/documents/use-cases/delete-folder.use-case"
+import { GetFolderSharing } from "@/domain/documents/use-cases/get-folder-sharing.use-case"
+import { ListFolders } from "@/domain/documents/use-cases/list-folders.use-case"
+import { MoveDocument } from "@/domain/documents/use-cases/move-document.use-case"
+import { MoveFolder } from "@/domain/documents/use-cases/move-folder.use-case"
+import { RenameFolder } from "@/domain/documents/use-cases/rename-folder.use-case"
+import { ResetDocumentSharing } from "@/domain/documents/use-cases/reset-document-sharing.use-case"
+import { ResetFolderSharing } from "@/domain/documents/use-cases/reset-folder-sharing.use-case"
+import { UpdateFolderSharing } from "@/domain/documents/use-cases/update-folder-sharing.use-case"
 import { ListDocuments } from "@/domain/documents/use-cases/list-documents.use-case"
 import { ProcessDocument } from "@/domain/documents/use-cases/process-document.use-case"
 import { ReconcileDocuments } from "@/domain/documents/use-cases/reconcile-documents.use-case"
@@ -26,6 +37,7 @@ import { DrizzleConversationRepository } from "@/infrastructure/ask/drizzle-conv
 import { DrizzleRetrieverGateway } from "@/infrastructure/ask/drizzle-retriever.gateway.impl"
 import { db } from "@/infrastructure/db/client"
 import { DrizzleDocumentRepository } from "@/infrastructure/documents/drizzle-document.repository.impl"
+import { DrizzleFolderRepository } from "@/infrastructure/documents/drizzle-folder.repository.impl"
 import { TikaTextExtractorGateway } from "@/infrastructure/extraction/tika-text-extractor.gateway.impl"
 import { BullMqDocumentQueueGateway } from "@/infrastructure/queue/bullmq-document-queue.gateway.impl"
 import { R2StorageGateway } from "@/infrastructure/storage/r2-storage.gateway.impl"
@@ -37,6 +49,7 @@ import { DrizzleWorkspaceRepository } from "@/infrastructure/workspaces/drizzle-
 const workspaceRepo = new DrizzleWorkspaceRepository(db)
 const invitationRepo = new DrizzleInvitationRepository(db)
 const documentRepo = new DrizzleDocumentRepository(db)
+const folderRepo = new DrizzleFolderRepository(db)
 const storage = new R2StorageGateway({
   accountId: env.R2_ACCOUNT_ID,
   accessKeyId: env.R2_ACCESS_KEY_ID,
@@ -69,6 +82,7 @@ const chatModel = new AiSdkChatModelGateway({
 const requireMember = new RequireMember(workspaceRepo)
 const getInvitation = new GetInvitation(invitationRepo)
 const allowedDocuments = new AllowedDocuments(requireMember)
+const folderAccess = new FolderAccess(folderRepo)
 
 export const container = {
   requireMember,
@@ -81,6 +95,7 @@ export const container = {
   acceptInvitation: new AcceptInvitation(getInvitation, invitationRepo),
   requestUpload: new RequestUpload(
     allowedDocuments,
+    folderAccess,
     documentRepo,
     storage,
     env.UPLOAD_MAX_BYTES
@@ -91,9 +106,43 @@ export const container = {
     storage,
     documentQueue
   ),
-  listDocuments: new ListDocuments(allowedDocuments, documentRepo),
+  listDocuments: new ListDocuments(
+    allowedDocuments,
+    folderAccess,
+    documentRepo
+  ),
   getDownloadUrl: new GetDownloadUrl(allowedDocuments, documentRepo, storage),
-  getDocumentSharing: new GetDocumentSharing(allowedDocuments, documentRepo),
+  getDocumentSharing: new GetDocumentSharing(
+    allowedDocuments,
+    documentRepo,
+    folderRepo
+  ),
+  resetDocumentSharing: new ResetDocumentSharing(
+    allowedDocuments,
+    documentRepo
+  ),
+  moveDocument: new MoveDocument(allowedDocuments, folderAccess, documentRepo),
+  listFolders: new ListFolders(allowedDocuments, folderAccess),
+  createFolder: new CreateFolder(allowedDocuments, folderAccess, folderRepo),
+  renameFolder: new RenameFolder(allowedDocuments, folderAccess, folderRepo),
+  moveFolder: new MoveFolder(allowedDocuments, folderAccess, folderRepo),
+  deleteFolder: new DeleteFolder(allowedDocuments, folderAccess, folderRepo),
+  getFolderSharing: new GetFolderSharing(
+    allowedDocuments,
+    folderAccess,
+    folderRepo
+  ),
+  updateFolderSharing: new UpdateFolderSharing(
+    allowedDocuments,
+    folderAccess,
+    folderRepo,
+    workspaceRepo
+  ),
+  resetFolderSharing: new ResetFolderSharing(
+    allowedDocuments,
+    folderAccess,
+    folderRepo
+  ),
   updateDocumentSharing: new UpdateDocumentSharing(
     allowedDocuments,
     documentRepo,

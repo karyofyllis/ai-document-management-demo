@@ -1,0 +1,45 @@
+import { IActor } from "@/domain/shared/actor"
+import { IDocumentGrant } from "@/domain/documents/entities/document-access.entity"
+import { TDocumentVisibility } from "@/domain/documents/entities/document.entity"
+import { FolderAccess } from "@/domain/documents/lib/folder-access"
+import { validateGrants } from "@/domain/documents/lib/validate-grants"
+import { IFolderRepository } from "@/domain/documents/ports/folder.repository"
+import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
+
+export interface IUpdateFolderSharingRequest {
+  visibility: TDocumentVisibility
+  grants: IDocumentGrant[]
+}
+
+// Stops inheriting and cascades to every inheriting folder and document below
+export class UpdateFolderSharing {
+  constructor(
+    private readonly allowedDocuments: AllowedDocuments,
+    private readonly folderAccess: FolderAccess,
+    private readonly repo: IFolderRepository,
+    private readonly workspaceRepo: IWorkspaceRepository
+  ) {}
+
+  async execute(
+    actor: IActor,
+    workspaceId: string,
+    id: string,
+    request: IUpdateFolderSharingRequest
+  ) {
+    const scope = await this.allowedDocuments.execute(
+      actor,
+      workspaceId,
+      "viewer"
+    )
+
+    await this.folderAccess.requireManageable(scope, id)
+    const grants = await validateGrants(
+      this.workspaceRepo,
+      workspaceId,
+      request.grants
+    )
+
+    await this.repo.updateSharing(workspaceId, id, request.visibility, grants)
+  }
+}

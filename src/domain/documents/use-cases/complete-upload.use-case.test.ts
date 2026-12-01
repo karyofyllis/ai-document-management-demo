@@ -47,6 +47,7 @@ describe("CompleteUpload", () => {
       sizeBytes: 500,
       sha256: makeSha("a"),
       r2Key: "ws/ws-1/docs/doc-1/Contract.pdf",
+      folderId: null,
     })
   })
 

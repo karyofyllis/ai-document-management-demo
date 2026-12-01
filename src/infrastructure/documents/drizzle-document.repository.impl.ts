@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, exists, inArray, lt, or, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm"
 import {
   chunks,
   documentPermissions,
@@ -24,6 +35,12 @@ import {
 } from "@/domain/documents/ports/document.repository"
 import { AppError } from "@/domain/shared/app-error"
 import { TDb } from "@/infrastructure/db/client"
+import {
+  folderAclOf,
+  lockWorkspace,
+  replaceDocumentAcl,
+  TTx,
+} from "@/infrastructure/documents/folder-acl.sql"
 
 const documentColumns = {
   id: documents.id,
@@ -34,7 +51,9 @@ const documentColumns = {
   sizeBytes: documents.sizeBytes,
   sha256: documents.sha256,
   r2Key: documents.r2Key,
+  folderId: documents.folderId,
   visibility: documents.visibility,
+  inheritsAcl: documents.inheritsAcl,
   status: documents.status,
   error: documents.error,
   pageCount: documents.pageCount,
@@ -73,6 +92,27 @@ export const readableWhere = (scope: IReaderScope) =>
           matchingGrant(scope)
         )
   )
+
+// Root has no row: documents at the root have folder_id null
+const inFolderWhere = (folderId: string | null) =>
+  folderId === null
+    ? isNull(documents.folderId)
+    : eq(documents.folderId, folderId)
+
+// Default sharing (whole workspace, no grants) follows a folder on move
+const hasDefaultSharing = async (tx: TTx, id: string) => {
+  const [document] = await tx
+    .select({ visibility: documents.visibility })
+    .from(documents)
+    .where(eq(documents.id, id))
+  const [grant] = await tx
+    .select({ id: documentPermissions.subjectId })
+    .from(documentPermissions)
+    .where(eq(documentPermissions.documentId, id))
+    .limit(1)
+
+  return document?.visibility === "workspace" && !grant
+}
 
 // SQL twin of canManageDocument
 const canManageSelect = (scope: IReaderScope) =>
@@ -120,13 +160,33 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
 
   async create(input: ICreateDocumentInput) {
     // A concurrent upload of the same file may insert first
-    const [created] = await this.db
-      .insert(documents)
-      .values(input)
-      .onConflictDoNothing({
-        target: [documents.workspaceId, documents.sha256],
-      })
-      .returning(documentColumns)
+    const created = await this.db.transaction(async (tx) => {
+      const { folderId } = input
+      if (folderId) await lockWorkspace(tx, input.workspaceId)
+
+      const folderAcl = folderId
+        ? await folderAclOf(tx, input.workspaceId, folderId)
+        : null
+      if (folderId && !folderAcl) {
+        throw new AppError("NOT_FOUND", 404, "Folder not found")
+      }
+
+      const [row] = await tx
+        .insert(documents)
+        .values({
+          ...input,
+          visibility: folderAcl?.visibility ?? "workspace",
+          inheritsAcl: !!folderAcl,
+        })
+        .onConflictDoNothing({
+          target: [documents.workspaceId, documents.sha256],
+        })
+        .returning(documentColumns)
+
+      if (row && folderAcl) await replaceDocumentAcl(tx, [row.id], folderAcl)
+
+      return row
+    })
 
     if (created) return created
 
@@ -173,6 +233,17 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
       .select({ ...documentColumns, canManage: canManageSelect(scope) })
       .from(documents)
       .where(readableWhere(scope))
+      .orderBy(desc(documents.createdAt))
+  }
+
+  async listReadableIn(
+    scope: IReaderScope,
+    folderId: string | null
+  ): Promise<IReadableDocument[]> {
+    return await this.db
+      .select({ ...documentColumns, canManage: canManageSelect(scope) })
+      .from(documents)
+      .where(and(readableWhere(scope), inFolderWhere(folderId)))
       .orderBy(desc(documents.createdAt))
   }
 
@@ -228,10 +299,13 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
     grants: IDocumentGrant[]
   ) {
     await this.db.transaction(async (tx) => {
+      // A folder cascade must not overwrite this change halfway
+      await lockWorkspace(tx, workspaceId)
+
       // Locks the row, so two concurrent shares apply one after the other
       const [updated] = await tx
         .update(documents)
-        .set({ visibility })
+        .set({ visibility, inheritsAcl: false })
         .where(
           and(
             eq(documents.workspaceId, workspaceId),
@@ -251,6 +325,65 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
       await tx
         .insert(documentPermissions)
         .values(grants.map((g) => ({ ...g, documentId })))
+    })
+  }
+
+  async move(workspaceId: string, id: string, folderId: string | null) {
+    await this.db.transaction(async (tx) => {
+      await lockWorkspace(tx, workspaceId)
+
+      const [document] = await tx
+        .select({ inheritsAcl: documents.inheritsAcl })
+        .from(documents)
+        .where(
+          and(eq(documents.workspaceId, workspaceId), eq(documents.id, id))
+        )
+        .for("update")
+      const folderAcl = folderId
+        ? await folderAclOf(tx, workspaceId, folderId)
+        : null
+      if (!document || (folderId && !folderAcl)) {
+        throw new AppError("NOT_FOUND", 404, "Not found")
+      }
+
+      // Default sharing follows the new folder; custom sharing stays
+      const inheritsAcl =
+        !!folderAcl &&
+        (document.inheritsAcl || (await hasDefaultSharing(tx, id)))
+
+      await tx
+        .update(documents)
+        .set({ folderId, inheritsAcl })
+        .where(eq(documents.id, id))
+
+      if (inheritsAcl && folderAcl) {
+        await replaceDocumentAcl(tx, [id], folderAcl)
+      }
+    })
+  }
+
+  async resetSharing(workspaceId: string, id: string) {
+    await this.db.transaction(async (tx) => {
+      await lockWorkspace(tx, workspaceId)
+
+      const [document] = await tx
+        .select({ folderId: documents.folderId })
+        .from(documents)
+        .where(
+          and(eq(documents.workspaceId, workspaceId), eq(documents.id, id))
+        )
+      const folderAcl = document?.folderId
+        ? await folderAclOf(tx, workspaceId, document.folderId)
+        : null
+      if (!folderAcl) {
+        throw new AppError("BAD_REQUEST", 400, "Nothing to inherit")
+      }
+
+      await tx
+        .update(documents)
+        .set({ inheritsAcl: true })
+        .where(eq(documents.id, id))
+      await replaceDocumentAcl(tx, [id], folderAcl)
     })
   }
 

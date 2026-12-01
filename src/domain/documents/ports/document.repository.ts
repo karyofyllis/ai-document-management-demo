@@ -19,6 +19,8 @@ export interface ICreateDocumentInput {
   sizeBytes: number
   sha256: string
   r2Key: string
+  // Inherits the folder's ACL; null = workspace root
+  folderId: string | null
 }
 
 export interface IUploadRequestRef {
@@ -55,6 +57,11 @@ export interface IDocumentRepository {
   ): Promise<void>
   // ACL-filtered reads: only documents the reader may see
   listReadable(scope: IReaderScope): Promise<IReadableDocument[]>
+  // One folder's readable documents; null = workspace root
+  listReadableIn(
+    scope: IReaderScope,
+    folderId: string | null
+  ): Promise<IReadableDocument[]>
   findReadable(
     scope: IReaderScope,
     id: string
@@ -62,13 +69,17 @@ export interface IDocumentRepository {
   // The subset of ids the reader may read
   findReadableIds(scope: IReaderScope, ids: string[]): Promise<string[]>
   findGrants(workspaceId: string, documentId: string): Promise<IDocumentGrant[]>
-  // One transaction: set visibility and replace all grants
+  // One transaction: set visibility, replace all grants, stop inheriting
   updateSharing(
     workspaceId: string,
     documentId: string,
     visibility: TDocumentVisibility,
     grants: IDocumentGrant[]
   ): Promise<void>
+  // Takes the folder's ACL while inheriting; to root it keeps its ACL
+  move(workspaceId: string, id: string, folderId: string | null): Promise<void>
+  // Inherit the folder's ACL again
+  resetSharing(workspaceId: string, id: string): Promise<void>
   // "extracting" also counts a new processing attempt
   startStep(
     workspaceId: string,

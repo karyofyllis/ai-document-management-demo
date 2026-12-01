@@ -1,13 +1,10 @@
 import { AppError } from "@/domain/shared/app-error"
 import { IActor } from "@/domain/shared/actor"
-import {
-  IDocumentGrant,
-  MAX_DOCUMENT_GRANTS,
-} from "@/domain/documents/entities/document-access.entity"
+import { IDocumentGrant } from "@/domain/documents/entities/document-access.entity"
 import { TDocumentVisibility } from "@/domain/documents/entities/document.entity"
+import { validateGrants } from "@/domain/documents/lib/validate-grants"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
-import { isWorkspaceRole } from "@/domain/workspaces/entities/member.entity"
 import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
 
 export interface IUpdateDocumentSharingRequest {
@@ -40,31 +37,11 @@ export class UpdateDocumentSharing {
       throw new AppError("FORBIDDEN", 403, "You cannot share this document")
     }
 
-    // Last one wins for a repeated subject
-    const bySubject = new Map(
-      request.grants.map((g) => [`${g.subjectType}:${g.subjectId}`, g])
+    const grants = await validateGrants(
+      this.workspaceRepo,
+      workspaceId,
+      request.grants
     )
-    const grants = [...bySubject.values()]
-
-    if (grants.length > MAX_DOCUMENT_GRANTS) {
-      throw new AppError("BAD_REQUEST", 400, "Too many people and roles")
-    }
-
-    const members = await this.workspaceRepo.listMembers(workspaceId)
-    const memberIds = new Set(members.map((m) => m.userId))
-
-    grants.forEach((g) => {
-      if (g.subjectType === "role" && !isWorkspaceRole(g.subjectId)) {
-        throw new AppError("BAD_REQUEST", 400, "Unknown role")
-      }
-      if (g.subjectType === "user" && !memberIds.has(g.subjectId)) {
-        throw new AppError(
-          "BAD_REQUEST",
-          400,
-          "You can only share with members"
-        )
-      }
-    })
 
     await this.repo.updateSharing(
       workspaceId,

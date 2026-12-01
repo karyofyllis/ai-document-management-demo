@@ -15,7 +15,11 @@ describe("ListDocuments", () => {
     const fixture = await makeAclFixture()
 
     repo = fixture.repo
-    useCase = new ListDocuments(fixture.allowedDocuments, repo)
+    useCase = new ListDocuments(
+      fixture.allowedDocuments,
+      fixture.folderAccess,
+      repo
+    )
   })
 
   it("hides a restricted document from members and viewers", async () => {

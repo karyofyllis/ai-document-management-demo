@@ -5,6 +5,8 @@ export const RequestUploadSchema = z.object({
   sizeBytes: z.number().int().positive(),
   mimeType: z.string().min(1).max(255),
   sha256: z.string().regex(/^[a-fA-F0-9]{64}$/, "Invalid file checksum"),
+  // null = workspace root
+  folderId: z.uuid("Invalid folder").nullable().default(null),
 })
 
 export type TRequestUploadValues = z.infer<typeof RequestUploadSchema>

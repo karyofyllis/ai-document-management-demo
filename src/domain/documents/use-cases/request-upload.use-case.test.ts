@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import {
   FakeDocumentRepository,
+  FakeFolderRepository,
   FakeStorageGateway,
   makeSha,
 } from "@/domain/documents/testing/fakes"
@@ -12,6 +13,7 @@ import {
   FakeWorkspaceRepository,
   makeActor,
 } from "@/domain/workspaces/testing/fakes"
+import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
 
@@ -22,6 +24,7 @@ const pdf = (overrides?: Partial<IRequestUploadRequest>) => ({
   sizeBytes: 500,
   mimeType: "application/pdf",
   sha256: makeSha("a"),
+  folderId: null,
   ...overrides,
 })
 
@@ -37,6 +40,7 @@ describe("RequestUpload", () => {
     storage = new FakeStorageGateway()
     useCase = new RequestUpload(
       new AllowedDocuments(new RequireMember(workspaceRepo)),
+      new FolderAccess(new FakeFolderRepository(repo)),
       repo,
       storage,
       MAX_BYTES

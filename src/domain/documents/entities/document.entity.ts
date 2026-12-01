@@ -35,7 +35,11 @@ export interface IDocument {
   sizeBytes: number
   sha256: string
   r2Key: string
+  // null = workspace root
+  folderId: string | null
   visibility: TDocumentVisibility
+  // true while the ACL is copied from the folder
+  inheritsAcl: boolean
   status: TDocumentStatus
   error: string | null
   pageCount: number | null

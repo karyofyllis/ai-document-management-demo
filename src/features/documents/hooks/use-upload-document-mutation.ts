@@ -28,7 +28,13 @@ export const useUploadDocumentMutation = (workspaceId: string) => {
 
       const request = await DocumentsApi.requestUpload(
         workspaceId,
-        { name: file.name, sizeBytes: file.size, mimeType, sha256 },
+        {
+          name: file.name,
+          sizeBytes: file.size,
+          mimeType,
+          sha256,
+          folderId: null,
+        },
         idempotencyKey
       )
 

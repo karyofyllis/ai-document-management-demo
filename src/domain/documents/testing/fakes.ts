@@ -20,6 +20,16 @@ import {
   IUploadRequestRef,
   TProcessingStep,
 } from "@/domain/documents/ports/document.repository"
+import {
+  canManageFolder,
+  canReadFolder,
+  IFolder,
+} from "@/domain/documents/entities/folder.entity"
+import {
+  ICreateFolderInput,
+  IFolderRepository,
+} from "@/domain/documents/ports/folder.repository"
+import { AppError } from "@/domain/shared/app-error"
 import { IEmbeddingGateway } from "@/domain/documents/ports/embedding.gateway"
 import {
   ILlmUsageRepository,
@@ -40,6 +50,8 @@ export const makeSha = (seed: string) => seed.repeat(64).slice(0, 64)
 
 export class FakeDocumentRepository implements IDocumentRepository {
   documents: IDocument[] = []
+  // Set by FakeFolderRepository so documents can inherit a folder's ACL
+  folderRepo: FakeFolderRepository | null = null
   uploadRequests = new Map<string, string>()
   chunks = new Map<string, IChunkWithEmbedding[]>()
   attempts = new Map<string, number>()
@@ -77,9 +89,13 @@ export class FakeDocumentRepository implements IDocumentRepository {
     if (existing) return existing
 
     const now = new Date()
+    const folderAcl = input.folderId
+      ? this.folderRepo?.aclOf(input.folderId)
+      : undefined
     const document: IDocument = {
       ...input,
-      visibility: "workspace",
+      visibility: folderAcl?.visibility ?? "workspace",
+      inheritsAcl: !!folderAcl,
       status: "uploaded",
       error: null,
       pageCount: null,
@@ -88,6 +104,7 @@ export class FakeDocumentRepository implements IDocumentRepository {
     }
 
     this.documents.push(document)
+    if (folderAcl) this.grants.set(document.id, [...folderAcl.grants])
 
     return document
   }
@@ -132,6 +149,12 @@ export class FakeDocumentRepository implements IDocumentRepository {
       .filter((d) => d !== null)
   }
 
+  async listReadableIn(scope: IReaderScope, folderId: string | null) {
+    const readable = await this.listReadable(scope)
+
+    return readable.filter((d) => d.folderId === folderId)
+  }
+
   async findReadable(scope: IReaderScope, id: string) {
     const document = await this.findById(scope.workspaceId, id)
     if (!document) return null
@@ -162,7 +185,38 @@ export class FakeDocumentRepository implements IDocumentRepository {
     if (!document) return
 
     document.visibility = visibility
+    document.inheritsAcl = false
     this.grants.set(documentId, grants)
+  }
+
+  // Same rule as the folder fake: default sharing follows the new folder
+  async move(workspaceId: string, id: string, folderId: string | null) {
+    const document = await this.findById(workspaceId, id)
+    if (!document) return
+
+    const grants = this.grants.get(id) ?? []
+    const isDefault = document.visibility === "workspace" && grants.length === 0
+    const folderAcl = folderId ? this.folderRepo?.aclOf(folderId) : undefined
+
+    document.folderId = folderId
+    document.inheritsAcl = !!folderAcl && (document.inheritsAcl || isDefault)
+
+    if (document.inheritsAcl && folderAcl) {
+      document.visibility = folderAcl.visibility
+      this.grants.set(id, [...folderAcl.grants])
+    }
+  }
+
+  async resetSharing(workspaceId: string, id: string) {
+    const document = await this.findById(workspaceId, id)
+    const folderAcl = document?.folderId
+      ? this.folderRepo?.aclOf(document.folderId)
+      : undefined
+    if (!document || !folderAcl) return
+
+    document.inheritsAcl = true
+    document.visibility = folderAcl.visibility
+    this.grants.set(id, [...folderAcl.grants])
   }
 
   async startStep(workspaceId: string, id: string, step: TProcessingStep) {
@@ -290,5 +344,243 @@ export class FakeLlmUsageRepository implements ILlmUsageRepository {
 
   async record(input: IRecordLlmUsageInput) {
     this.rows.push(input)
+  }
+}
+
+// In-memory twin of the Drizzle folder repository, including the ACL cascade
+export class FakeFolderRepository implements IFolderRepository {
+  folders: IFolder[] = []
+  grants = new Map<string, IDocumentGrant[]>()
+
+  constructor(private readonly documentRepo: FakeDocumentRepository) {
+    documentRepo.folderRepo = this
+  }
+
+  aclOf(id: string) {
+    const folder = this.folders.find((f) => f.id === id)
+    if (!folder) return undefined
+
+    return {
+      visibility: folder.visibility,
+      grants: this.grants.get(id) ?? [],
+    }
+  }
+
+  private childrenOf(id: string | null, workspaceId: string) {
+    return this.folders.filter(
+      (f) => f.workspaceId === workspaceId && f.parentId === id
+    )
+  }
+
+  private assertUniqueName(
+    workspaceId: string,
+    parentId: string | null,
+    name: string,
+    exceptId?: string
+  ) {
+    const taken = this.childrenOf(parentId, workspaceId).some(
+      (f) => f.id !== exceptId && f.name.toLowerCase() === name.toLowerCase()
+    )
+    if (taken) {
+      throw new AppError("CONFLICT", 409, "A folder with this name exists here")
+    }
+  }
+
+  // Copy the source's ACL to every inheriting folder and document below it
+  private propagate(sourceId: string) {
+    const source = this.aclOf(sourceId)
+    if (!source) return
+
+    const workspaceId = this.folders.find((f) => f.id === sourceId)!.workspaceId
+    const reached = [sourceId]
+    const queue = [sourceId]
+
+    while (queue.length > 0) {
+      const id = queue.shift()!
+
+      this.childrenOf(id, workspaceId)
+        .filter((f) => f.inheritsAcl)
+        .forEach((f) => {
+          f.visibility = source.visibility
+          this.grants.set(f.id, [...source.grants])
+          reached.push(f.id)
+          queue.push(f.id)
+        })
+    }
+
+    this.documentRepo.documents
+      .filter(
+        (d) => d.folderId && reached.includes(d.folderId) && d.inheritsAcl
+      )
+      .forEach((d) => {
+        d.visibility = source.visibility
+        this.documentRepo.grants.set(d.id, [...source.grants])
+      })
+  }
+
+  async findById(workspaceId: string, id: string) {
+    return (
+      this.folders.find((f) => f.workspaceId === workspaceId && f.id === id) ??
+      null
+    )
+  }
+
+  async findGrants(workspaceId: string, folderId: string) {
+    const folder = await this.findById(workspaceId, folderId)
+    if (!folder) return []
+
+    return this.grants.get(folderId) ?? []
+  }
+
+  async listVisible(scope: IReaderScope) {
+    const inWorkspace = this.folders.filter(
+      (f) => f.workspaceId === scope.workspaceId
+    )
+    const access = (f: IFolder) => {
+      const grants = this.grants.get(f.id) ?? []
+
+      return {
+        canRead: canReadFolder(scope, f, grants),
+        canManage: canManageFolder(scope, f, grants),
+      }
+    }
+
+    const readableDocuments = await this.documentRepo.listReadable(scope)
+    const seeds = new Set([
+      ...inWorkspace.filter((f) => access(f).canRead).map((f) => f.id),
+      ...readableDocuments.map((d) => d.folderId).filter((id) => id !== null),
+    ])
+    const visible = new Set<string>()
+
+    seeds.forEach((id) => {
+      let current = inWorkspace.find((f) => f.id === id)
+
+      while (current && !visible.has(current.id)) {
+        visible.add(current.id)
+        current = inWorkspace.find((f) => f.id === current!.parentId)
+      }
+    })
+
+    return inWorkspace
+      .filter((f) => visible.has(f.id))
+      .map((f) => ({ ...f, ...access(f) }))
+  }
+
+  async findPath(workspaceId: string, id: string) {
+    const path: string[] = []
+    let current = await this.findById(workspaceId, id)
+
+    while (current) {
+      path.push(current.id)
+      current = current.parentId
+        ? await this.findById(workspaceId, current.parentId)
+        : null
+    }
+
+    return path
+  }
+
+  async subtreeHeight(workspaceId: string, id: string): Promise<number> {
+    const heights = await Promise.all(
+      this.childrenOf(id, workspaceId).map((f) =>
+        this.subtreeHeight(workspaceId, f.id)
+      )
+    )
+
+    return heights.length === 0 ? 0 : 1 + Math.max(...heights)
+  }
+
+  async create(input: ICreateFolderInput) {
+    this.assertUniqueName(input.workspaceId, input.parentId, input.name)
+
+    const parentAcl = input.parentId ? this.aclOf(input.parentId) : undefined
+    const now = new Date()
+    const folder: IFolder = {
+      id: crypto.randomUUID(),
+      ...input,
+      visibility: parentAcl?.visibility ?? "workspace",
+      inheritsAcl: !!parentAcl,
+      createdAt: now,
+      updatedAt: now,
+    }
+
+    this.folders.push(folder)
+    if (parentAcl) this.grants.set(folder.id, [...parentAcl.grants])
+
+    return folder
+  }
+
+  async rename(workspaceId: string, id: string, name: string) {
+    const folder = await this.findById(workspaceId, id)
+    if (!folder) return
+
+    this.assertUniqueName(workspaceId, folder.parentId, name, id)
+    folder.name = name
+  }
+
+  async move(workspaceId: string, id: string, parentId: string | null) {
+    const folder = await this.findById(workspaceId, id)
+    if (!folder) return
+
+    const targetPath = parentId
+      ? await this.findPath(workspaceId, parentId)
+      : []
+    if (targetPath.includes(id)) {
+      throw new AppError("BAD_REQUEST", 400, "A folder cannot move into itself")
+    }
+
+    this.assertUniqueName(workspaceId, parentId, folder.name, id)
+
+    const grants = this.grants.get(id) ?? []
+    const isDefault = folder.visibility === "workspace" && grants.length === 0
+    const parentAcl = parentId ? this.aclOf(parentId) : undefined
+
+    folder.parentId = parentId
+    folder.inheritsAcl = !!parentAcl && (folder.inheritsAcl || isDefault)
+
+    if (folder.inheritsAcl && parentAcl) {
+      folder.visibility = parentAcl.visibility
+      this.grants.set(id, [...parentAcl.grants])
+      this.propagate(id)
+    }
+  }
+
+  async updateSharing(
+    workspaceId: string,
+    id: string,
+    visibility: TDocumentVisibility,
+    grants: IDocumentGrant[]
+  ) {
+    const folder = await this.findById(workspaceId, id)
+    if (!folder) return
+
+    folder.visibility = visibility
+    folder.inheritsAcl = false
+    this.grants.set(id, grants)
+    this.propagate(id)
+  }
+
+  async resetSharing(workspaceId: string, id: string) {
+    const folder = await this.findById(workspaceId, id)
+    const parentAcl = folder?.parentId ? this.aclOf(folder.parentId) : undefined
+    if (!folder || !parentAcl) return
+
+    folder.inheritsAcl = true
+    folder.visibility = parentAcl.visibility
+    this.grants.set(id, [...parentAcl.grants])
+    this.propagate(id)
+  }
+
+  async deleteIfEmpty(workspaceId: string, id: string) {
+    const hasChildren = this.childrenOf(id, workspaceId).length > 0
+    const hasDocuments = this.documentRepo.documents.some(
+      (d) => d.folderId === id
+    )
+    if (hasChildren || hasDocuments) return false
+
+    this.folders = this.folders.filter((f) => f.id !== id)
+    this.grants.delete(id)
+
+    return true
   }
 }

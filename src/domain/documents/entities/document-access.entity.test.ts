@@ -25,6 +25,8 @@ const doc = (overrides?: Partial<IDocument>): IDocument => ({
   sizeBytes: 500,
   sha256: "a".repeat(64),
   r2Key: "ws/ws-1/docs/doc-1/Contract.pdf",
+  folderId: null,
+  inheritsAcl: false,
   visibility: "restricted",
   status: "ready",
   error: null,

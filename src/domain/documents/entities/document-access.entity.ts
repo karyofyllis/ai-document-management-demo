@@ -1,4 +1,7 @@
-import { IDocument } from "@/domain/documents/entities/document.entity"
+import {
+  IDocument,
+  TDocumentVisibility,
+} from "@/domain/documents/entities/document.entity"
 import {
   hasMinRole,
   IMember,
@@ -57,27 +60,52 @@ const grantsFor = (scope: IReaderScope, grants: IDocumentGrant[]) => {
   )
 }
 
+// Anything with an ACL: a document (owner = uploader) or a folder (owner = creator)
+export interface IAclSubject {
+  workspaceId: string
+  visibility: TDocumentVisibility
+  ownerId: string
+}
+
+export const canReadAcl = (
+  scope: IReaderScope,
+  subject: IAclSubject,
+  grants: IDocumentGrant[]
+) => {
+  if (subject.workspaceId !== scope.workspaceId) return false
+  if (scope.seesAll) return true
+  if (subject.visibility === "workspace") return true
+  if (subject.ownerId === scope.userId) return true
+
+  return grantsFor(scope, grants).length > 0
+}
+
+export const canManageAcl = (
+  scope: IReaderScope,
+  subject: IAclSubject,
+  grants: IDocumentGrant[]
+) => {
+  if (subject.workspaceId !== scope.workspaceId) return false
+  if (scope.seesAll) return true
+  if (subject.ownerId === scope.userId) return true
+
+  return grantsFor(scope, grants).some((g) => g.access === "manage")
+}
+
+const documentAcl = (document: IDocument): IAclSubject => ({
+  workspaceId: document.workspaceId,
+  visibility: document.visibility,
+  ownerId: document.uploadedBy,
+})
+
 export const canReadDocument = (
   scope: IReaderScope,
   document: IDocument,
   grants: IDocumentGrant[]
-) => {
-  if (document.workspaceId !== scope.workspaceId) return false
-  if (scope.seesAll) return true
-  if (document.visibility === "workspace") return true
-  if (document.uploadedBy === scope.userId) return true
-
-  return grantsFor(scope, grants).length > 0
-}
+) => canReadAcl(scope, documentAcl(document), grants)
 
 export const canManageDocument = (
   scope: IReaderScope,
   document: IDocument,
   grants: IDocumentGrant[]
-) => {
-  if (document.workspaceId !== scope.workspaceId) return false
-  if (scope.seesAll) return true
-  if (document.uploadedBy === scope.userId) return true
-
-  return grantsFor(scope, grants).some((g) => g.access === "manage")
-}
+) => canManageAcl(scope, documentAcl(document), grants)

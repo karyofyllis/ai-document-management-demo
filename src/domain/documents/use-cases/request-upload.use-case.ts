@@ -5,6 +5,7 @@ import {
   IDocument,
   isAllowedUploadMimeType,
 } from "@/domain/documents/entities/document.entity"
+import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import {
   IPresignedUpload,
@@ -19,6 +20,8 @@ export interface IRequestUploadRequest {
   sizeBytes: number
   mimeType: string
   sha256: string
+  // null = workspace root
+  folderId: string | null
 }
 
 export interface IRequestUploadResult {
@@ -31,6 +34,7 @@ export interface IRequestUploadResult {
 export class RequestUpload {
   constructor(
     private readonly allowedDocuments: AllowedDocuments,
+    private readonly folderAccess: FolderAccess,
     private readonly repo: IDocumentRepository,
     private readonly storage: IStorageGateway,
     private readonly maxBytes: number
@@ -76,6 +80,8 @@ export class RequestUpload {
       return await this.withUploadUrl(document, true)
     }
 
+    await this.folderAccess.requireAddable(scope, request.folderId)
+
     const existing = await this.repo.findBySha256(workspaceId, sha256)
     if (existing) {
       // Restricted copy the user may not see: say no more than "it exists"
@@ -103,6 +109,7 @@ export class RequestUpload {
       sizeBytes: request.sizeBytes,
       sha256,
       r2Key: buildDocumentKey(workspaceId, id, request.name),
+      folderId: request.folderId,
     })
 
     await this.repo.recordUploadRequest(actor.id, idempotencyKey, document.id)

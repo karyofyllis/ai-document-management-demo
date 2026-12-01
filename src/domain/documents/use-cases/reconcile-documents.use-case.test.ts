@@ -32,6 +32,7 @@ describe("ReconcileDocuments", () => {
       sizeBytes: 100,
       sha256: makeSha(id),
       r2Key: `ws/ws-1/docs/${id}/${id}.pdf`,
+      folderId: null,
     })
 
     Object.assign(document, { status, updatedAt })

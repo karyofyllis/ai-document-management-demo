@@ -1,5 +1,7 @@
+import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import {
   FakeDocumentRepository,
+  FakeFolderRepository,
   makeSha,
 } from "@/domain/documents/testing/fakes"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
@@ -11,6 +13,8 @@ import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-
 export const makeAclFixture = async () => {
   const workspaceRepo = new FakeWorkspaceRepository()
   const repo = new FakeDocumentRepository()
+  const folderRepo = new FakeFolderRepository(repo)
+  const folderAccess = new FolderAccess(folderRepo)
   const allowedDocuments = new AllowedDocuments(
     new RequireMember(workspaceRepo)
   )
@@ -32,6 +36,7 @@ export const makeAclFixture = async () => {
       sizeBytes: 500,
       sha256: makeSha(seed),
       r2Key: `ws/ws-1/docs/${id}/${id}.pdf`,
+      folderId: null,
     })
 
   await addDocument("public-doc", "a")
@@ -41,6 +46,8 @@ export const makeAclFixture = async () => {
   return {
     workspaceRepo,
     repo,
+    folderRepo,
+    folderAccess,
     allowedDocuments,
   }
 }

@@ -1,3 +1,4 @@
+import { isUuid } from "@/domain/shared/ids"
 import { ICitation } from "@/domain/ask/entities/source.entity"
 
 export const CONVERSATION_TITLE_MAX_LENGTH = 80
@@ -46,10 +47,7 @@ export interface IConversationView extends IConversation {
   turns: IConversationTurnView[]
 }
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-export const isConversationId = (id: string) => UUID_PATTERN.test(id)
+export const isConversationId = isUuid
 
 export const toConversationTitle = (question: string) => {
   const oneLine = question.replace(/\s+/g, " ").trim()
