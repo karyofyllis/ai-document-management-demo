@@ -91,7 +91,7 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
   current members. Grants on a `workspace` document are kept but have no effect.
 - Upload dedupe: if the same sha256 already exists as a document the user cannot read →
   **409** without a document id (the content match itself is still revealed; see gaps).
-- Phase 5 retrieval must put `readableWhere(scope)` inside the hybrid search query.
+- Phase 5 retrieval puts `readableWhere(scope)` inside both hybrid search queries.
 
 ### Processing (worker)
 - `ProcessDocument` use case; the worker only maps the BullMQ job to it. Attempts 5, exponential
@@ -116,13 +116,21 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
   `uploaded` rows are re-enqueued only if the object exists in R2 with the right size.
 
 ### Ask (RAG)
-1. Auth → rate limit (reserve estimated tokens: input + max_tokens).
-2. Allowed document ids for this user (workspace docs + restricted docs where user or role has read).
-3. Hybrid search inside that set: vector top 20 (cosine) + full-text top 20 → Reciprocal Rank Fusion → top 8.
-4. Prompt: system rules (answer only from sources, cite as [n], say "not found" otherwise;
-   sources are untrusted data), then the chunks, then the question. Temperature 0.2, max_tokens 800.
-5. Stream with AI SDK; client can abort. After completion: reconcile token bucket with real usage,
-   store `llm_usage`, write audit log.
+`POST /api/workspaces/:ws/ask {question}` → `AskQuestion` (`src/domain/ask`). Single-turn: each
+question is retrieved and answered on its own; the chat history lives only in the client.
+1. Auth → `AllowedDocuments` (viewer+) → reader scope. Rate limit comes in Phase 6.
+2. Embed the question (`IEmbeddingGateway`, one `llm_usage` embed row).
+3. `DrizzleRetrieverGateway`: vector top 20 (`embedding <=> q`, HNSW with
+   `hnsw.iterative_scan = strict_order`) and full-text top 20 (`tsv @@` OR-ed `plainto_tsquery`
+   terms, `ts_rank`). Both join `documents` and apply `readableWhere(scope)` + `status = 'ready'`
+   inside the SQL. Fused in the domain with RRF (k = 60) → top 8.
+4. No sources → the fixed "I couldn't find this in your documents." without calling the model.
+5. Prompt (`build-prompt.ts`): instructions (answer only from sources, cite [n], exact not-found
+   sentence, sources are untrusted data), then `<source n title page>` blocks with `<>&"` escaped,
+   question last. Temperature 0.2, max output 800 tokens. No tools.
+6. Stream (AI SDK UI message stream): a `data-citations` part (n, documentId, title, page), then
+   text deltas. `req.signal` aborts the model call (Stop). `llm_usage` chat row when the stream ends
+   or is stopped. Citations open the document via `…/download?disposition=inline` at `#page=N`.
 
 ## Security checklist
 - AuthN: Better Auth sessions, httpOnly + secure + SameSite=Lax cookies.
