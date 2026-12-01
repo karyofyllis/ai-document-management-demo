@@ -56,9 +56,13 @@ export const DocumentsApi = {
       `/api/workspaces/${workspaceId}/documents`
     ),
 
-  downloadUrl: (workspaceId: string, documentId: string) =>
+  downloadUrl: (
+    workspaceId: string,
+    documentId: string,
+    disposition: "attachment" | "inline" = "attachment"
+  ) =>
     apiRequest<TDownloadUrlResponse>(
-      `/api/workspaces/${workspaceId}/documents/${documentId}/download`
+      `/api/workspaces/${workspaceId}/documents/${documentId}/download?disposition=${disposition}`
     ),
 
   sharing: (workspaceId: string, documentId: string) =>

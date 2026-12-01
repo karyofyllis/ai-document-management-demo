@@ -2,6 +2,7 @@
 
 import {
   CaretUpDownIcon,
+  ChatCircleTextIcon,
   CheckIcon,
   FilesIcon,
   PlusIcon,
@@ -50,6 +51,7 @@ export function WorkspaceSidebar({
   const current = workspaces.find((w) => w.id === workspaceId)
   const navItems = [
     { href: `/w/${workspaceId}`, label: "Documents", icon: FilesIcon },
+    { href: `/w/${workspaceId}/ask`, label: "Ask", icon: ChatCircleTextIcon },
     {
       href: `/w/${workspaceId}/settings/members`,
       label: "Members",

@@ -20,6 +20,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.112",
     "@ai-sdk/openai": "^4.0.126",
+    "@ai-sdk/react": "^4",
     "@aws-sdk/client-s3": "^3.1182.0",
     "@aws-sdk/s3-request-presigner": "^3.1182.0",
     "@base-ui/react": "^1.9.0",
