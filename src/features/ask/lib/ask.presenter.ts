@@ -1,4 +1,5 @@
 import { ICitation } from "@/domain/ask/entities/source.entity"
+import { NOT_FOUND_ANSWER } from "@/domain/ask/lib/build-prompt"
 import {
   TAnswerSegment,
   TAskMessage,
@@ -61,6 +62,9 @@ const citedSources = (message: TAskMessage): TCitation[] => {
   return citationsOf(message).filter((c) => cited.has(c.n))
 }
 
+const isNotFound = (message: TAskMessage) =>
+  textOf(message).trim() === NOT_FOUND_ANSWER
+
 // The transport puts the raw response body in the message on HTTP errors
 const toErrorMessage = (error: Error) => {
   try {
@@ -77,5 +81,6 @@ export const AskPresenter = {
   textOf,
   toSegments,
   citedSources,
+  isNotFound,
   toErrorMessage,
 }

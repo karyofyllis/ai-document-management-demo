@@ -1,7 +1,17 @@
 "use client"
 
-import { FileTextIcon } from "@phosphor-icons/react"
+import {
+  CheckIcon,
+  CopyIcon,
+  FileTextIcon,
+  SparkleIcon,
+} from "@phosphor-icons/react"
+import { useState } from "react"
+import { toast } from "sonner"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { CitationButton } from "@/features/ask/components/citation-button"
 import { TAskMessage, TCitation } from "@/features/ask/data/types"
 import { AskPresenter } from "@/features/ask/lib/ask.presenter"
@@ -19,64 +29,122 @@ export function AskMessage({
   openingDocumentId,
   onOpenCitation,
 }: IAskMessageProps) {
+  const [isCopied, setIsCopied] = useState(false)
+
   const segments = AskPresenter.toSegments(message)
   const sources = AskPresenter.citedSources(message)
+  const isNotFound = !isStreaming && AskPresenter.isNotFound(message)
 
   const isOpening = (citation: TCitation) =>
     openingDocumentId === citation.documentId
 
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(AskPresenter.textOf(message))
+      setIsCopied(true)
+      setTimeout(() => setIsCopied(false), 2000)
+    } catch {
+      toast.error("Could not copy the answer")
+    }
+  }
+
   if (message.role === "user") {
     return (
-      <div className="ml-auto max-w-[80%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap">
+      <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm whitespace-pre-wrap text-primary-foreground">
         {AskPresenter.textOf(message)}
       </div>
     )
   }
 
   return (
-    <div className="flex max-w-[90%] flex-col gap-3">
-      <p className="text-sm leading-relaxed whitespace-pre-wrap">
-        {segments.map((s, index) =>
-          s.type === "text" ? (
-            <span key={index}>{s.text}</span>
-          ) : (
-            <CitationButton
-              key={index}
-              n={s.n}
-              citation={s.citation}
-              disabled={!!s.citation && isOpening(s.citation)}
-              onOpen={onOpenCitation}
-            />
-          )
-        )}
-        {isStreaming && segments.length === 0 && (
-          <span className="text-muted-foreground">
-            Searching your documents…
-          </span>
-        )}
-      </p>
+    <div className="flex gap-3">
+      <Avatar size="sm" className="mt-0.5">
+        <AvatarFallback>
+          <SparkleIcon weight="fill" />
+        </AvatarFallback>
+      </Avatar>
 
-      {!isStreaming && sources.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">
-            Sources
-          </span>
-          {sources.map((c) => (
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        {segments.length === 0 && isStreaming && (
+          <div
+            className="flex flex-col gap-2 pt-1"
+            aria-label="Searching your documents"
+          >
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-4 w-3/5" />
+          </div>
+        )}
+
+        {isNotFound && (
+          <div className="flex flex-col gap-1 text-sm">
+            <p>{AskPresenter.textOf(message)}</p>
+            <p className="text-muted-foreground">
+              Try other words, or ask a teammate to share the document with you.
+            </p>
+          </div>
+        )}
+
+        {segments.length > 0 && !isNotFound && (
+          <p className="text-sm leading-relaxed whitespace-pre-wrap">
+            {segments.map((s, index) =>
+              s.type === "text" ? (
+                <span key={index}>{s.text}</span>
+              ) : (
+                <CitationButton
+                  key={index}
+                  n={s.n}
+                  citation={s.citation}
+                  disabled={!!s.citation && isOpening(s.citation)}
+                  onOpen={onOpenCitation}
+                />
+              )
+            )}
+          </p>
+        )}
+
+        {!isStreaming && sources.length > 0 && (
+          <div className="flex flex-col gap-1 rounded-lg border p-1">
+            <span className="px-2 pt-1 text-xs font-medium text-muted-foreground">
+              Sources
+            </span>
+            {sources.map((c) => (
+              <Button
+                key={c.n}
+                variant="ghost"
+                size="sm"
+                className="justify-start"
+                disabled={isOpening(c)}
+                onClick={() => onOpenCitation(c)}
+              >
+                <span className="w-5 text-muted-foreground tabular-nums">
+                  {c.n}
+                </span>
+                <FileTextIcon />
+                <span className="truncate">{c.title}</span>
+                {c.page !== null && (
+                  <Badge variant="secondary" className="ml-auto tabular-nums">
+                    p. {c.page}
+                  </Badge>
+                )}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        {!isStreaming && segments.length > 0 && (
+          <div className="-ml-2 flex">
             <Button
-              key={c.n}
               variant="ghost"
-              size="sm"
-              className="justify-start"
-              disabled={isOpening(c)}
-              onClick={() => onOpenCitation(c)}
+              size="icon-sm"
+              aria-label="Copy answer"
+              onClick={handleCopy}
             >
-              <FileTextIcon />
-              <span className="tabular-nums">[{c.n}]</span>
-              <span className="truncate">{c.label}</span>
+              {isCopied && <CheckIcon />}
+              {!isCopied && <CopyIcon />}
             </Button>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
