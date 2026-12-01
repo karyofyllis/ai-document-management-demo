@@ -3,8 +3,9 @@
 Work one phase at a time with Claude Code. For each phase: plan mode first → review the plan →
 implement → run quality gates → manually test → commit. Today's goal: phases 0–5. 6–8 are stretch.
 
-Folder layout (no `src/`): `app/`, `components/ui/` (shadcn), `features/`, `domain/`,
-`infrastructure/`, `core/`, `lib/`, `worker/`, `db/` (Drizzle schema + migrations), `evals/`.
+Folder layout: source in `src/` (`app/`, `components/ui/` (shadcn), `features/`, `domain/`,
+`infrastructure/`, `core/`, `lib/`, `hooks/`, `worker/`, `db/` (Drizzle schema), `proxy.ts`). At the root:
+`drizzle/` (migrations), `evals/`, `docs/`, `docker/`, configs. Alias `@/*` → `./src/*`.
 
 ## Progress log
 
@@ -12,7 +13,7 @@ Update at the end of every phase: status, date, key decisions, known gaps. Read 
 
 | Phase | Status | Notes / decisions |
 |---|---|---|
-| 0 — Infra and foundations | ✅ Done (2026-12-01) | Better Auth tables generated into Drizzle (`db/auth-schema.ts`); app tables reference `organization.id`. |
+| 0 — Infra and foundations | ✅ Done (2026-12-01) | Better Auth tables generated into Drizzle (`src/db/auth-schema.ts`); app tables reference `organization.id`. |
 | 1 — Auth + workspaces | ✅ Done (2026-12-01) | Sign in/up, onboarding, members + invites (link, no email). No seed users yet. |
 | 2 — Upload to R2 | ✅ Done (2026-12-01) | Routes under `/api/workspaces/:ws/…` (not `/api/uploads`). On a key/sha hit, `HEAD` the object and re-issue a PUT URL if the first upload never arrived (no schema change). `complete` enqueues only while status is `uploaded`. R2 vars now required; CORS in `docs/ENV.md`. Browser upload verified after fixing the bucket CORS policy. Gaps: sha256 is client-claimed (no `x-amz-checksum-sha256` yet); no rate limit (P6), no ACL (P4). |
 | 3 — Processing worker | ✅ Done (2026-12-01) | `ProcessDocument` + `ReconcileDocuments` use cases; worker is thin. Tika is **4.2** (`docker/tika`, pinned, adds Greek traineddata): `/tika/html` for per-page `<div class="page">`; OCR langs + PDF `AUTO` strategy in `tika-config.json` because Tika 4 ignores `X-Tika-*` headers (`OCR_LANGUAGES` env removed). Tokens via `js-tiktoken` (cl100k); NFKC fixes Tesseract's `µ` for Greek mu. `OPENAI_API_KEY` now required. Reconcile via BullMQ job scheduler on `maintenance` queue; `requeueProcessing` removes a finished job first. UI polls every 3 s while any doc is in progress and shows the failure reason. Verified: real PDF → `ready` (2 pages, 2 chunks, 1 `llm_usage` row); `kill -9` during `embedding` → stalled job re-run (~60 s) → `ready`, still 2 chunks. Gaps: no manual retry for `failed` docs; a doc that crashes the worker every time is requeued forever by reconcile; Bull Board skipped; UI polling not checked in a browser. |
@@ -28,12 +29,12 @@ Update at the end of every phase: status, date, key decisions, known gaps. Read 
 - Deps: drizzle-orm, drizzle-kit, pg, zod, @tanstack/react-query, react-hook-form,
   @hookform/resolvers, bullmq, ioredis, @aws-sdk/client-s3, @aws-sdk/s3-request-presigner,
   ai, @ai-sdk/openai (+ @ai-sdk/anthropic if Claude for chat), better-auth, pino, vitest.
-- Env: follow `docs/ENV.md` — `core/env.ts` with `@t3-oss/env-nextjs` (server/client schemas),
+- Env: follow `docs/ENV.md` — `src/core/env.ts` with `@t3-oss/env-nextjs` (server/client schemas),
   lint rule against `process.env` outside it, `.env.example` already filled in.
 - Scripts in package.json: `worker` (`bun --env-file=.env.local worker/index.ts`), `db:generate`,
   `db:migrate`, `test` (vitest), `evals`.
 - `next.config.ts`: `output: "standalone"` (for the Dockerfile).
-- `db/schema.ts` (tables from ARCHITECTURE), first migration with `CREATE EXTENSION IF NOT EXISTS vector`.
+- `src/db/schema.ts` (tables from ARCHITECTURE), first migration with `CREATE EXTENSION IF NOT EXISTS vector`.
 - shadcn components needed later, all via CLI: `sidebar button table badge dialog form input
   textarea select dropdown-menu sonner skeleton progress scroll-area tabs card avatar`.
 - Layer lint rule (`import/no-restricted-paths`): domain ↛ outer layers; features/app ↛ infrastructure.
@@ -43,12 +44,12 @@ Update at the end of every phase: status, date, key decisions, known gaps. Read 
 ## Phase 1 — Auth + workspaces (~40 min)
 - Better Auth (email/password) + organization plugin. Roles: owner, admin, member, viewer.
 - Sign up / sign in pages, create workspace, invite member by email (no email sending: show link).
-- `core/auth.ts` helper `requireMember(workspaceId, minRole)` used by use cases.
+- `src/core/auth.ts` helper `requireMember(workspaceId, minRole)` used by use cases.
 - Done when: two users in one workspace with different roles.
 
 ## Phase 2 — Upload to R2 (~45 min)
 - R2 bucket (private) + CORS (app origin, PUT/GET, content-type).
-- `domain/documents`: entities, `DocumentRepository`, `StorageGateway` ports, use cases
+- `src/domain/documents`: entities, `DocumentRepository`, `StorageGateway` ports, use cases
   `RequestUpload`, `CompleteUpload`, `ListDocuments`, `GetDownloadUrl`.
 - `infrastructure`: Drizzle repo, R2 gateway (pre-signed PUT 5 min, GET 1 min).
 - Idempotency: `Idempotency-Key` header + `(workspace_id, sha256)` unique.
@@ -56,7 +57,7 @@ Update at the end of every phase: status, date, key decisions, known gaps. Read 
 - Done when: upload a PDF, it appears as `uploaded`; same file again returns the same document.
 
 ## Phase 3 — Processing worker (~60 min)
-- `worker/index.ts` (BullMQ), queue `process-document`, `jobId = documentId`, attempts 5, exponential backoff.
+- `src/worker/index.ts` (BullMQ), queue `process-document`, `jobId = documentId`, attempts 5, exponential backoff.
 - Steps: R2 → Tika (`PUT /tika`, OCR languages eng+ell) → chunk (~800 tokens, 100 overlap,
   keep page) → embed in batches → transaction: delete old chunks + insert new → status `ready`.
 - Status updates per step; final failure → `failed` + error. Bull Board optional.
@@ -71,7 +72,7 @@ Update at the end of every phase: status, date, key decisions, known gaps. Read 
 - Done when: user B cannot see/download/search a restricted doc of user A.
 
 ## Phase 5 — Ask (RAG) (~60 min)
-- `domain/ask`: `AskQuestion` use case; ports `Retriever`, `ChatModel`, `EmbeddingModel`.
+- `src/domain/ask`: `AskQuestion` use case; ports `Retriever`, `ChatModel`, `EmbeddingModel`.
 - Hybrid search SQL: vector (cosine, HNSW) + `ts_rank` full-text, both filtered by workspace and
   allowed document ids → RRF → top 8.
 - Prompt with numbered sources, "answer only from sources, cite [n], say not found otherwise;

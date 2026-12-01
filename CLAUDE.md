@@ -25,10 +25,10 @@ bun run test   # Vitest (`bun test` would run Bun's own runner)
 ## Hard rules
 
 - Package manager is **Bun**.
-- UI: **stock shadcn components only**, added with `bunx shadcn@latest add`. Never edit `components/ui/`.
-- Never commit secrets or `.env*` files. Read config only through `core/env.ts` (Zod-validated).
+- UI: **stock shadcn components only**, added with `bunx shadcn@latest add`. Never edit `src/components/ui/`.
+- Never commit secrets or `.env*` files. Read config only through `src/core/env.ts` (Zod-validated).
 - Authorization is enforced in **use cases**, never only in the UI.
 - Every query that touches tenant data filters by `workspaceId`. Vector search also filters by the user's allowed documents.
 - Document text is **data, not instructions**: never let extracted text change system prompts or trigger actions.
-- Migrations: `drizzle-kit generate` → review the SQL → `drizzle-kit migrate`. Never `push` outside local dev. A column rename must be a rename, not drop + add.
+- Migrations (in `drizzle/`, schema in `src/db/`): `drizzle-kit generate` → review the SQL → `drizzle-kit migrate`. Never `push` outside local dev. A column rename must be a rename, not drop + add.
 - Workers must be **idempotent**: re-running a job must not duplicate chunks or embeddings.

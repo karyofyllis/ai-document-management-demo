@@ -29,6 +29,18 @@ const processWorker = new Worker<IProcessDocumentJob>(
   { connection, concurrency: env.WORKER_CONCURRENCY }
 )
 
+// Attach before the await below, or "ready" can fire with nobody listening
+processWorker.on("ready", () => {
+  logger.info({ queue: PROCESS_DOCUMENT_QUEUE }, "worker listening")
+})
+
+processWorker.on("failed", (job, error) => {
+  logger.error(
+    { jobId: job?.id, attemptsMade: job?.attemptsMade, err: error },
+    "job failed"
+  )
+})
+
 // Reconciliation: DB status is the source of truth, the queue only moves work
 const maintenanceQueue = new Queue(MAINTENANCE_QUEUE, { connection })
 
@@ -51,17 +63,6 @@ const maintenanceWorker = new Worker(
   },
   { connection }
 )
-
-processWorker.on("ready", () => {
-  logger.info({ queue: PROCESS_DOCUMENT_QUEUE }, "worker listening")
-})
-
-processWorker.on("failed", (job, error) => {
-  logger.error(
-    { jobId: job?.id, attemptsMade: job?.attemptsMade, err: error },
-    "job failed"
-  )
-})
 
 maintenanceWorker.on("failed", (_, error) => {
   logger.error({ err: error }, "reconciliation failed")

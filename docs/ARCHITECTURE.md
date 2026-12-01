@@ -86,7 +86,7 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
   page `null`; images: page 1. Tika 4 ignores `X-Tika-OCR*` headers: OCR languages (`eng+ell`) and
   the PDF OCR strategy (`AUTO`: OCR pages without a text layer) live in `docker/tika/tika-config.json`.
   The config format changes between 4.x minors, so the image is pinned.
-- Chunking (`domain/documents/chunking`): NFKC + control-char cleanup, paragraphs → sentences
+- Chunking (`src/domain/documents/chunking`): NFKC + control-char cleanup, paragraphs → sentences
   (incl. Greek `;` and `·`), packed to ≤800 tokens (`js-tiktoken` cl100k), 100-token overlap,
   chunk page = page of its first new sentence. No text at all → `failed` with no retries.
 - Embeddings in batches of 100 (`text-embedding-3-small`); one `llm_usage` row per run.

@@ -6,7 +6,7 @@ scattered through the code.
 ## Files
 - `.env.example` — committed. Every variable, grouped, with comments and safe defaults.
 - `.env.local` — not committed. Your real values. `cp .env.example .env.local`.
-- `core/env.ts` — the **only** place that reads `process.env`.
+- `src/core/env.ts` — the **only** place that reads `process.env`.
 
 ## core/env.ts
 - Use `@t3-oss/env-nextjs` (or plain Zod) with two schemas:
@@ -14,16 +14,16 @@ scattered through the code.
   - `client`: only `NEXT_PUBLIC_*`
 - Coerce types (`z.coerce.number()`), set defaults, validate URLs and enums.
 - Import `env` everywhere: `import { env } from "@/core/env"`. Never `process.env.X` elsewhere
-  (lint rule `no-restricted-properties` on `process.env` outside `core/env.ts`).
-- No `import "server-only"` in `core/env.ts`: the worker, drizzle-kit and the Better Auth CLI import
+  (lint rule `no-restricted-properties` on `process.env` outside `src/core/env.ts`).
+- No `import "server-only"` in `src/core/env.ts`: the worker, drizzle-kit and the Better Auth CLI import
   it outside Next, where that package throws. t3-env already throws if a server var is read on the
   client. Put `import "server-only"` in Next-only server modules instead.
 - Validation runs at import: a missing/invalid variable crashes `bun dev`, the worker or the build
   with a clear message.
 
 ## Worker and scripts
-- The worker (`worker/index.ts`) and `drizzle.config.ts` load `.env.local` with
-  `bun --env-file=.env.local` and import the same `core/env.ts` (server schema).
+- The worker (`src/worker/index.ts`) and `drizzle.config.ts` load `.env.local` with
+  `bun --env-file=.env.local` and import the same `src/core/env.ts` (server schema).
 - drizzle-kit runs with `--bun` (see `db:*` scripts) so it sees those variables; plain `bunx`
   starts it under Node without them.
 - A missing `--env-file` is ignored, so the same scripts work in Docker, where variables come from
@@ -41,7 +41,7 @@ scattered through the code.
   until Phase 5.
 
 ## Adding a variable (checklist)
-1. Add it to the schema in `core/env.ts` (type, default).
+1. Add it to the schema in `src/core/env.ts` (type, default).
 2. Add it to `.env.example` in the right group with a comment.
 3. Add it to your `.env.local`.
 4. If Docker needs a different value (hostnames), override in `docker-compose.yml` `environment:`.
@@ -50,7 +50,7 @@ scattered through the code.
 - Local `.env.local` holds **development** values only (dev R2 bucket, dev API keys with low limits).
   Production secrets live only on the server / in the platform's secret store, never in the repo or on laptops.
 - `.claude/settings.json` denies Claude Code reading or editing `.env`, `.env.local`, `.env.*.local`
-  (and `printenv`/`cat .env`). The agent works from `.env.example` and `core/env.ts` only.
+  (and `printenv`/`cat .env`). The agent works from `.env.example` and `src/core/env.ts` only.
 - Next step if needed: references instead of values (1Password CLI `op run`, Doppler, Infisical),
   so even a leaked file contains no real secrets.
 

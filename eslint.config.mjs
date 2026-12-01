@@ -13,14 +13,14 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // Generated / vendored
-    "components/ui/**",
-    "hooks/use-mobile.ts",
-    "db/migrations/**",
+    "src/components/ui/**",
+    "src/hooks/use-mobile.ts",
+    "drizzle/**",
   ]),
   // Config is read only through core/env.ts
   {
     files: ["**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
-    ignores: ["core/env.ts"],
+    ignores: ["src/core/env.ts"],
     rules: {
       "no-restricted-properties": [
         "error",
@@ -41,26 +41,26 @@ const eslintConfig = defineConfig([
         {
           zones: [
             {
-              target: "./domain",
+              target: "./src/domain",
               from: [
-                "./infrastructure",
-                "./core",
-                "./features",
-                "./app",
-                "./worker",
-                "./db",
-                "./components",
+                "./src/infrastructure",
+                "./src/core",
+                "./src/features",
+                "./src/app",
+                "./src/worker",
+                "./src/db",
+                "./src/components",
               ],
               message: "domain must not depend on outer layers.",
             },
             {
-              target: ["./features", "./app"],
-              from: ["./infrastructure", "./db"],
+              target: ["./src/features", "./src/app"],
+              from: ["./src/infrastructure", "./src/db"],
               message: "Go through a use case via core/container.",
             },
             {
-              target: "./worker",
-              from: ["./features", "./app", "./components"],
+              target: "./src/worker",
+              from: ["./src/features", "./src/app", "./src/components"],
               message: "The worker must not import UI code.",
             },
           ],

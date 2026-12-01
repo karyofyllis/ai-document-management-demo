@@ -4,6 +4,7 @@ node_modules/
 .turbo/
 coverage/
 pnpm-lock.yaml
-.pnpm-store/db/migrations/
-db/auth-schema.ts
-components/ui/
+.pnpm-store/
+drizzle/
+src/db/auth-schema.ts
+src/components/ui/

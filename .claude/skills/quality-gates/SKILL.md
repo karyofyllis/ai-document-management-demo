@@ -20,6 +20,6 @@ bun run test    # Vitest: domain use cases with fake ports (not `bun test`)
 - Migrations: review generated SQL (renames, locks, `CREATE INDEX CONCURRENTLY` for big tables).
 - Before claiming done:
   - [ ] Tenant filter on every new query; ACL enforced in the use case
-  - [ ] No secrets in code; config via `core/env.ts`
+  - [ ] No secrets in code; config via `src/core/env.ts`
   - [ ] Worker steps idempotent
   - [ ] Manually exercised the flow in the browser (happy path + one error path)
