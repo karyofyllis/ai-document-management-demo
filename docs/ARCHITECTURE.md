@@ -75,6 +75,24 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
 4. List: `GET /api/workspaces/:ws/documents`. Download: `GET …/documents/:id/download` → `{url}`
    (pre-signed GET, 60 s, `Content-Disposition: attachment`).
 
+### Access control (ACL)
+- Every document read starts with `AllowedDocuments` (membership check → `IReaderScope`
+  `{workspaceId, userId, role, seesAll}`). Repositories filter in SQL with `readableWhere(scope)`
+  (`src/infrastructure/documents/drizzle-document.repository.impl.ts`); the pure
+  `canReadDocument` / `canManageDocument` in `src/domain/documents/entities/document-access.entity.ts`
+  are the spec and drive the test fakes.
+- **Read**: `visibility = workspace`, or owner/admin (`seesAll`), or the uploader, or a
+  `document_permissions` row for the user or for a role at or below theirs (a grant to `member`
+  also covers admins; `viewer` covers everyone).
+- **Manage** (change sharing): owner/admin, the uploader, or a grant with `access = manage`.
+- Not readable → **404** (list hides it; download, complete, sharing all 404). Readable but not
+  manageable → **403** on `GET/PUT …/documents/:id/sharing`.
+- Sharing update is one transaction: set visibility, replace all grants. User grants must be
+  current members. Grants on a `workspace` document are kept but have no effect.
+- Upload dedupe: if the same sha256 already exists as a document the user cannot read →
+  **409** without a document id (the content match itself is still revealed; see gaps).
+- Phase 5 retrieval must put `readableWhere(scope)` inside the hybrid search query.
+
 ### Processing (worker)
 - `ProcessDocument` use case; the worker only maps the BullMQ job to it. Attempts 5, exponential
   backoff. Status per step: `extracting` (also `attempts + 1`) → `embedding` → `ready`.
