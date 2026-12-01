@@ -1,0 +1,66 @@
+import { IInvitation } from "@/domain/workspaces/entities/invitation.entity"
+import {
+  IMember,
+  INVITABLE_ROLES,
+  TWorkspaceRole,
+} from "@/domain/workspaces/entities/member.entity"
+import { IMyWorkspace } from "@/domain/workspaces/entities/workspace.entity"
+import {
+  TInvitationView,
+  TMemberRow,
+  TRoleBadgeVariant,
+  TRoleOption,
+  TWorkspaceOption,
+} from "@/features/workspaces/data/types"
+
+const ROLE_LABELS: Record<TWorkspaceRole, string> = {
+  owner: "Owner",
+  admin: "Admin",
+  member: "Member",
+  viewer: "Viewer",
+}
+
+const ROLE_VARIANTS: Record<TWorkspaceRole, TRoleBadgeVariant> = {
+  owner: "default",
+  admin: "default",
+  member: "secondary",
+  viewer: "outline",
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" })
+
+export const WorkspacePresenter = {
+  roleLabel: (role: TWorkspaceRole) => ROLE_LABELS[role],
+
+  toWorkspaceOption: (workspace: IMyWorkspace): TWorkspaceOption => ({
+    id: workspace.id,
+    name: workspace.name,
+    href: `/w/${workspace.id}`,
+    roleLabel: ROLE_LABELS[workspace.role],
+  }),
+
+  toMemberRow: (member: IMember, meId: string): TMemberRow => ({
+    id: member.id,
+    name: member.name,
+    email: member.email,
+    role: member.role,
+    roleLabel: ROLE_LABELS[member.role],
+    roleVariant: ROLE_VARIANTS[member.role],
+    joinedLabel: dateFormat.format(member.createdAt),
+    isMe: member.userId === meId,
+  }),
+
+  // UI hint only: InviteMember enforces the same rule
+  toInviteRoleOptions: (myRole: TWorkspaceRole): TRoleOption[] =>
+    INVITABLE_ROLES.filter((r) => r !== "admin" || myRole === "owner").map(
+      (r) => ({ value: r, label: ROLE_LABELS[r] })
+    ),
+
+  toInvitationView: (invitation: IInvitation): TInvitationView => ({
+    id: invitation.id,
+    workspaceName: invitation.workspaceName,
+    roleLabel: ROLE_LABELS[invitation.role],
+    email: invitation.email,
+    expiresLabel: dateFormat.format(invitation.expiresAt),
+  }),
+}
