@@ -14,7 +14,8 @@
     "db:generate": "bun --env-file=.env.local --bun drizzle-kit generate",
     "db:migrate": "bun --env-file=.env.local --bun drizzle-kit migrate",
     "test": "vitest run",
-    "evals": "bun --env-file=.env.local evals/index.ts"
+    "evals": "bun --env-file=.env.local evals/index.ts",
+    "auth:generate": "bun --env-file=.env.local x @better-auth/cli generate --config core/auth.ts --output db/auth-schema.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.112",
@@ -45,7 +46,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@better-auth/cli": "^1.4.21",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",

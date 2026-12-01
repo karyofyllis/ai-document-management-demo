@@ -43,9 +43,11 @@ services:
     build: .
     env_file: .env.local
     environment:
+      NODE_ENV: production
       DATABASE_URL: postgres://docvault:docvault@db:5432/docvault
       REDIS_URL: redis://redis:6379
       TIKA_URL: http://tika:9998
+    command: ["bun", ".next/standalone/server.js"]
     ports: ["3000:3000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -56,6 +58,7 @@ services:
     build: .
     env_file: .env.local
     environment:
+      NODE_ENV: production
       DATABASE_URL: postgres://docvault:docvault@db:5432/docvault
       REDIS_URL: redis://redis:6379
       TIKA_URL: http://tika:9998
