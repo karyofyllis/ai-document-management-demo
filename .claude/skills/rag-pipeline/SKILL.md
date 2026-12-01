@@ -16,7 +16,8 @@ description: >-
 - Queue `process-document`, `jobId = documentId` (dedupe). attempts 5, exponential backoff.
 - Idempotent: re-running replaces chunks inside one transaction; unique `(document_id, ordinal)`.
 - Status in DB is the source of truth. Reconciliation job re-enqueues stuck documents.
-- Tika: `PUT {TIKA_URL}/tika`, `Accept: text/plain`, `X-Tika-OCRLanguage: eng+ell`. Timeout 120 s.
+- Tika 4.2 (`docker/tika`, pinned): `PUT {TIKA_URL}/tika/html`, split pages on `<div class="page">`.
+  OCR languages + PDF OCR strategy are in `docker/tika/tika-config.json` (Tika 4 ignores `X-Tika-*` headers). Timeout 120 s.
 - Chunking: ~800 tokens, 100 overlap, preserve page numbers. Skip empty chunks.
 - Embeddings: batches of 100, model from env, record `llm_usage`.
 

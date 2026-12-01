@@ -32,6 +32,13 @@ scattered through the code.
 ## Docker
 - `docker-compose.yml` uses `env_file: .env.local` for `app`, `worker`, `migrate`, and overrides
   hostnames for the container network (`db`, `redis`, `tika`).
+- Tika is configured by `docker/tika/tika-config.json` (OCR languages, PDF OCR strategy), not by env
+  vars: Tika 4 ignores per-request `X-Tika-*` headers. After editing it: `docker compose build tika`.
+
+## AI keys (Phase 3)
+- `OPENAI_API_KEY` is **required**: the worker embeds chunks with `EMBEDDING_MODEL`, and Phase 5 embeds
+  questions. The app and worker both refuse to start without it. `ANTHROPIC_API_KEY` stays optional
+  until Phase 5.
 
 ## Adding a variable (checklist)
 1. Add it to the schema in `core/env.ts` (type, default).

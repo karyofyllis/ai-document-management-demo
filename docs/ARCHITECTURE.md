@@ -7,7 +7,7 @@
 - **DB**: PostgreSQL 16 + **pgvector**, Drizzle ORM + drizzle-kit migrations.
 - **Storage**: Cloudflare **R2** via the S3 API (`@aws-sdk/client-s3` + `s3-request-presigner`).
 - **Queue**: **BullMQ** on **Redis** (AOF on, volume mounted). Separate worker process.
-- **OCR / extraction**: **Apache Tika** server (`apache/tika:latest-full`, includes Tesseract) in Docker.
+- **OCR / extraction**: **Apache Tika** server (`docker/tika`: pinned `apache/tika:4.2.0-full` + Greek traineddata, includes Tesseract) in Docker.
   Behind a `TextExtractor` port, so it can be swapped: e.g. LlamaIndex **OCRia** (LlamaParse API,
   or OCRia-nano-1 on CPU if self-hostable) for better layout/table parsing on complex PDFs.
 - **AI**: Vercel AI SDK. Embeddings `text-embedding-3-small` (1536 dims); chat model via provider
@@ -20,7 +20,7 @@
 |---|---|---|
 | `db` | `pgvector/pgvector:pg16` | Postgres + pgvector |
 | `redis` | `redis:7` (`--appendonly yes`, volume) | BullMQ queues, rate limiting |
-| `tika` | `apache/tika:latest-full` | Text extraction + OCR (port 9998) |
+| `tika` | `docker/tika` (Tika 4.2 + `ell`) | Text extraction + OCR (port 9998) |
 | `app` | local `bun dev`, or the image under the `app` profile | Next.js (standalone server) |
 | `worker` | local `bun run worker`, or the same image | Processes jobs |
 | `migrate` | same image, `app` profile only | Runs `db:migrate` once, then exits |
@@ -76,15 +76,26 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
    (pre-signed GET, 60 s, `Content-Disposition: attachment`).
 
 ### Processing (worker)
-- Attempts 5, exponential backoff. Steps are idempotent: delete existing chunks for the document
-  inside the same transaction before inserting (or upsert on `(document_id, ordinal)`).
-- Extraction: stream object from R2 → `PUT http://tika:9998/tika` (`Accept: text/plain`;
-  header `X-Tika-OCRLanguage: eng+ell`). Per-page text via `/rmeta` when needed.
-- Chunking: ~800 tokens, 100 overlap, keep page numbers.
-- Embeddings in batches of 100; record usage.
-- On final failure: `status = failed`, error stored (BullMQ failed set = DLQ).
-- **Reconciliation cron** (every 5 min): documents stuck in `uploaded/extracting/embedding` for
-  > 15 min → re-enqueue. DB is the source of truth; the queue only moves work.
+- `ProcessDocument` use case; the worker only maps the BullMQ job to it. Attempts 5, exponential
+  backoff. Status per step: `extracting` (also `attempts + 1`) → `embedding` → `ready`.
+- Idempotent: embeddings are computed first, then one transaction deletes the document's chunks,
+  inserts the new ones and sets `ready`. A crash before the commit leaves the old chunks; a stalled
+  job is re-run by BullMQ. A job for a `ready` document is a no-op.
+- Extraction: R2 object → `PUT http://tika:9998/tika/html`. PDFs come back with one
+  `<div class="page">` per page (OCR text inside it), which gives page numbers. DOCX: one section,
+  page `null`; images: page 1. Tika 4 ignores `X-Tika-OCR*` headers: OCR languages (`eng+ell`) and
+  the PDF OCR strategy (`AUTO`: OCR pages without a text layer) live in `docker/tika/tika-config.json`.
+  The config format changes between 4.x minors, so the image is pinned.
+- Chunking (`domain/documents/chunking`): NFKC + control-char cleanup, paragraphs → sentences
+  (incl. Greek `;` and `·`), packed to ≤800 tokens (`js-tiktoken` cl100k), 100-token overlap,
+  chunk page = page of its first new sentence. No text at all → `failed` with no retries.
+- Embeddings in batches of 100 (`text-embedding-3-small`); one `llm_usage` row per run.
+- On final failure: `status = failed`, a user-safe error (AppError message, else "Processing
+  failed"); BullMQ keeps the failed job (DLQ).
+- **Reconciliation** (`maintenance` queue, job scheduler every 5 min): documents in
+  `uploaded/extracting/embedding` not updated for > 15 min → `requeueProcessing` (removes a finished
+  job with the same id first, so the dedupe does not swallow it; leaves waiting/active jobs alone).
+  `uploaded` rows are re-enqueued only if the object exists in R2 with the right size.
 
 ### Ask (RAG)
 1. Auth → rate limit (reserve estimated tokens: input + max_tokens).

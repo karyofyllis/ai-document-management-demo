@@ -15,8 +15,8 @@ Update at the end of every phase: status, date, key decisions, known gaps. Read 
 | 0 — Infra and foundations | ✅ Done (2026-12-01) | Better Auth tables generated into Drizzle (`db/auth-schema.ts`); app tables reference `organization.id`. |
 | 1 — Auth + workspaces | ✅ Done (2026-12-01) | Sign in/up, onboarding, members + invites (link, no email). No seed users yet. |
 | 2 — Upload to R2 | ✅ Done (2026-12-01) | Routes under `/api/workspaces/:ws/…` (not `/api/uploads`). On a key/sha hit, `HEAD` the object and re-issue a PUT URL if the first upload never arrived (no schema change). `complete` enqueues only while status is `uploaded`. R2 vars now required; CORS in `docs/ENV.md`. Browser upload verified after fixing the bucket CORS policy. Gaps: sha256 is client-claimed (no `x-amz-checksum-sha256` yet); no rate limit (P6), no ACL (P4). |
-| 3 — Processing worker | ⏳ Next | |
-| 4 — ACL | | |
+| 3 — Processing worker | ✅ Done (2026-12-01) | `ProcessDocument` + `ReconcileDocuments` use cases; worker is thin. Tika is **4.2** (`docker/tika`, pinned, adds Greek traineddata): `/tika/html` for per-page `<div class="page">`; OCR langs + PDF `AUTO` strategy in `tika-config.json` because Tika 4 ignores `X-Tika-*` headers (`OCR_LANGUAGES` env removed). Tokens via `js-tiktoken` (cl100k); NFKC fixes Tesseract's `µ` for Greek mu. `OPENAI_API_KEY` now required. Reconcile via BullMQ job scheduler on `maintenance` queue; `requeueProcessing` removes a finished job first. UI polls every 3 s while any doc is in progress and shows the failure reason. Verified: real PDF → `ready` (2 pages, 2 chunks, 1 `llm_usage` row); `kill -9` during `embedding` → stalled job re-run (~60 s) → `ready`, still 2 chunks. Gaps: no manual retry for `failed` docs; a doc that crashes the worker every time is requeued forever by reconcile; Bull Board skipped; UI polling not checked in a browser. |
+| 4 — ACL | ⏳ Next | |
 | 5 — Ask (RAG) | | |
 | 6 — Rate limiting + usage | stretch | |
 | 7 — Audit log + security | stretch | |
