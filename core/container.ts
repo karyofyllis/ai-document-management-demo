@@ -1,3 +1,8 @@
+import { env } from "@/core/env"
+import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use-case"
+import { GetDownloadUrl } from "@/domain/documents/use-cases/get-download-url.use-case"
+import { ListDocuments } from "@/domain/documents/use-cases/list-documents.use-case"
+import { RequestUpload } from "@/domain/documents/use-cases/request-upload.use-case"
 import { AcceptInvitation } from "@/domain/workspaces/use-cases/accept-invitation.use-case"
 import { CreateWorkspace } from "@/domain/workspaces/use-cases/create-workspace.use-case"
 import { GetInvitation } from "@/domain/workspaces/use-cases/get-invitation.use-case"
@@ -6,12 +11,23 @@ import { ListMembers } from "@/domain/workspaces/use-cases/list-members.use-case
 import { ListMyWorkspaces } from "@/domain/workspaces/use-cases/list-my-workspaces.use-case"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
 import { db } from "@/infrastructure/db/client"
+import { DrizzleDocumentRepository } from "@/infrastructure/documents/drizzle-document.repository.impl"
+import { BullMqDocumentQueueGateway } from "@/infrastructure/queue/bullmq-document-queue.gateway.impl"
+import { R2StorageGateway } from "@/infrastructure/storage/r2-storage.gateway.impl"
 import { DrizzleInvitationRepository } from "@/infrastructure/workspaces/drizzle-invitation.repository.impl"
 import { DrizzleWorkspaceRepository } from "@/infrastructure/workspaces/drizzle-workspace.repository.impl"
 
 // Composition root: the only place that wires ports to implementations
 const workspaceRepo = new DrizzleWorkspaceRepository(db)
 const invitationRepo = new DrizzleInvitationRepository(db)
+const documentRepo = new DrizzleDocumentRepository(db)
+const storage = new R2StorageGateway({
+  accountId: env.R2_ACCOUNT_ID,
+  accessKeyId: env.R2_ACCESS_KEY_ID,
+  secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+  bucket: env.R2_BUCKET,
+})
+const documentQueue = new BullMqDocumentQueueGateway(env.JOB_MAX_ATTEMPTS)
 
 const requireMember = new RequireMember(workspaceRepo)
 const getInvitation = new GetInvitation(invitationRepo)
@@ -24,4 +40,18 @@ export const container = {
   listMembers: new ListMembers(requireMember, workspaceRepo),
   inviteMember: new InviteMember(requireMember, workspaceRepo, invitationRepo),
   acceptInvitation: new AcceptInvitation(getInvitation, invitationRepo),
+  requestUpload: new RequestUpload(
+    requireMember,
+    documentRepo,
+    storage,
+    env.UPLOAD_MAX_BYTES
+  ),
+  completeUpload: new CompleteUpload(
+    requireMember,
+    documentRepo,
+    storage,
+    documentQueue
+  ),
+  listDocuments: new ListDocuments(requireMember, documentRepo),
+  getDownloadUrl: new GetDownloadUrl(requireMember, documentRepo, storage),
 }
