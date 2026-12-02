@@ -6,8 +6,10 @@ import {
   IChatStreamInput,
   IChatUsage,
 } from "@/domain/ask/ports/chat-model.gateway"
+import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
 import { AppError } from "@/domain/shared/app-error"
 import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 // USD per 1M tokens: [input, output]. Unknown models are recorded at 0
@@ -35,7 +37,8 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
 
   constructor(
     @inject(INFRA_TOKENS.AiSdkChatModelConfig)
-    private readonly config: IAiSdkChatModelConfig
+    private readonly config: IAiSdkChatModelConfig,
+    @inject(TOKENS.Tokenizer) private readonly tokenizer: ITokenizer
   ) {
     this.model =
       config.provider === "anthropic"
@@ -61,11 +64,21 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
 
   stream(input: IChatStreamInput) {
     const startedAt = performance.now()
-    const {
-      promise: usage,
-      resolve,
-      reject,
-    } = Promise.withResolvers<IChatUsage>()
+    const { promise: usage, resolve } = Promise.withResolvers<IChatUsage>()
+    let streamedText = ""
+
+    // Stopped or failed mid-answer: the provider still bills the prompt and
+    // what it streamed, so count them ourselves (cl100k, close enough to cost)
+    const estimate = () =>
+      this.toUsage(
+        {
+          inputTokens: this.tokenizer.count(
+            `${input.instructions}\n${input.prompt}`
+          ),
+          outputTokens: this.tokenizer.count(streamedText),
+        },
+        startedAt
+      )
 
     const result = streamText({
       model: this.model,
@@ -80,10 +93,12 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
       abortSignal: input.abortSignal,
       maxRetries: 1,
       onEnd: ({ usage }) => resolve(this.toUsage(usage, startedAt)),
-      // Only completed steps report usage, so an early stop may record 0 tokens
+      // Only completed steps report usage: estimate when none completed
       onAbort: ({ steps }) => {
         const sumOf = (key: keyof TTokenCounts) =>
           steps.reduce((sum, s) => sum + (s.usage[key] ?? 0), 0)
+
+        if (sumOf("inputTokens") === 0) return resolve(estimate())
 
         resolve(
           this.toUsage(
@@ -95,13 +110,16 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
           )
         )
       },
-      onError: ({ error }) => reject(error),
+      onError: () => resolve(estimate()),
     })
 
     // streamText swallows errors; surface them so the route can report one
     async function* textStream() {
       for await (const part of result.stream) {
-        if (part.type === "text-delta") yield part.text
+        if (part.type === "text-delta") {
+          streamedText += part.text
+          yield part.text
+        }
         if (part.type === "error") {
           throw new AppError(
             "INTERNAL",
