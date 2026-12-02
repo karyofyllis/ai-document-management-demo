@@ -358,6 +358,13 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
     })
   }
 
+  async rename(workspaceId: string, id: string, title: string) {
+    await this.db
+      .update(documents)
+      .set({ title })
+      .where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, id)))
+  }
+
   async move(workspaceId: string, id: string, folderId: string | null) {
     await this.db.transaction(async (tx) => {
       await lockWorkspace(tx, workspaceId)

@@ -58,6 +58,12 @@ export const DocumentsApi = {
         : `/api/workspaces/${workspaceId}/documents`
     ),
 
+  rename: (workspaceId: string, documentId: string, title: string) =>
+    apiRequest<null>(`/api/workspaces/${workspaceId}/documents/${documentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    }),
+
   move: (workspaceId: string, documentId: string, folderId: string | null) =>
     apiRequest<null>(
       `/api/workspaces/${workspaceId}/documents/${documentId}/move`,

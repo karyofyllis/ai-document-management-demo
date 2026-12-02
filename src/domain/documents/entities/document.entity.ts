@@ -52,6 +52,18 @@ export interface IDocument {
   updatedAt: Date
 }
 
+export const DOCUMENT_TITLE_MAX_LENGTH = 200
+
+export const normalizeDocumentTitle = (title: string) =>
+  title
+    .normalize("NFC")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+
+export const isValidDocumentTitle = (title: string) =>
+  title.length > 0 && title.length <= DOCUMENT_TITLE_MAX_LENGTH
+
 // Keeps keys readable and safe: no slashes, control chars or long names
 export const sanitizeFilename = (name: string) => {
   const cleaned = name

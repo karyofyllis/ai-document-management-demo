@@ -38,6 +38,7 @@ import {
 } from "@/ui/documents/components/folder-name-dialog"
 import { FolderPanel } from "@/ui/documents/components/folder-panel"
 import { MoveDialog } from "@/ui/documents/components/move-dialog"
+import { RenameDocumentDialog } from "@/ui/documents/components/rename-document-dialog"
 import { ShareDialog } from "@/ui/documents/components/share-dialog"
 import { UploadDropArea } from "@/ui/documents/components/upload-drop-area"
 import { useUploads } from "@/ui/documents/components/uploads-provider"
@@ -89,6 +90,9 @@ export function DocumentsBrowser({
   const [moveItem, setMoveItem] = useState<TMoveItem | null>(null)
   const [nameMode, setNameMode] = useState<TFolderNameMode | null>(null)
   const [deletingFolder, setDeletingFolder] = useState<TFolderItem | null>(null)
+  const [renamingDocument, setRenamingDocument] = useState<TDocumentRow | null>(
+    null
+  )
   const [selected, setSelected] = useState<TSelectedItem | null>(null)
   const [sorting, setSorting] = useState<SortingState>(DEFAULT_SORTING)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -174,6 +178,7 @@ export function DocumentsBrowser({
     onShare: setShareTarget,
     onMove: setMoveItem,
     onRename: handleRename,
+    onRenameDocument: setRenamingDocument,
     onDelete: setDeletingFolder,
   }
 
@@ -352,6 +357,11 @@ export function DocumentsBrowser({
         workspaceId={workspaceId}
         mode={nameMode}
         onClose={() => setNameMode(null)}
+      />
+      <RenameDocumentDialog
+        workspaceId={workspaceId}
+        document={renamingDocument}
+        onClose={() => setRenamingDocument(null)}
       />
       <DeleteFolderDialog
         workspaceId={workspaceId}

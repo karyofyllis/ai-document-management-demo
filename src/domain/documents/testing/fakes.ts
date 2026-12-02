@@ -215,6 +215,11 @@ export class FakeDocumentRepository implements IDocumentRepository {
     this.grants.set(documentId, grants)
   }
 
+  async rename(workspaceId: string, id: string, title: string) {
+    const document = await this.findById(workspaceId, id)
+    if (document) document.title = title
+  }
+
   // Same rule as the folder fake: default sharing follows the new folder
   async move(workspaceId: string, id: string, folderId: string | null) {
     const document = await this.findById(workspaceId, id)

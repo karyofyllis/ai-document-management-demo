@@ -98,6 +98,8 @@ export interface IDocumentRepository {
     visibility: TDocumentVisibility,
     grants: IDocumentGrant[]
   ): Promise<void>
+  // Only the title shown in the app; the storage key keeps the upload name
+  rename(workspaceId: string, id: string, title: string): Promise<void>
   // Takes the folder's ACL while inheriting; to root it keeps its ACL
   move(workspaceId: string, id: string, folderId: string | null): Promise<void>
   // Inherit the folder's ACL again

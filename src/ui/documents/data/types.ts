@@ -167,6 +167,8 @@ export type TItemActions = {
   onShare: (target: TShareTarget) => void
   onMove: (item: TMoveItem) => void
   onRename: (folder: TFolderItem) => void
+  // Left out where documents cannot be renamed (the viewer)
+  onRenameDocument?: (document: TDocumentRow) => void
   onDelete: (folder: TFolderItem) => void
 }
 

@@ -161,6 +161,14 @@ function DocumentItems({
       {canMove && (
         <>
           <DropdownMenuSeparator />
+          {actions.onRenameDocument && (
+            <DropdownMenuItem
+              onClick={() => actions.onRenameDocument?.(document)}
+            >
+              <PencilSimpleIcon />
+              Rename
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={() =>
               actions.onMove(DocumentPresenter.toMoveItem(document))
