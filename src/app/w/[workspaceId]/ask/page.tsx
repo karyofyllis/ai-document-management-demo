@@ -13,9 +13,9 @@ export default async function AskPage({
   // A fresh id per visit, so "New chat" always remounts an empty panel
   const conversationId = crypto.randomUUID()
 
-  // Fill the screen below the header (3rem) and layout padding (2 x 1.5rem)
+  // Fill the screen below the top bar (3.5rem) and layout padding (2 x 1-1.5rem)
   return (
-    <div className="flex h-[calc(100svh-6rem)] flex-col gap-4">
+    <div className="flex h-[calc(100svh-5.5rem)] flex-col gap-4 md:h-[calc(100svh-6.5rem)]">
       <AskHeader title="Ask" />
 
       <AskPanel

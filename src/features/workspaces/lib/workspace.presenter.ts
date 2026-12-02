@@ -29,8 +29,23 @@ const ROLE_VARIANTS: Record<TWorkspaceRole, TRoleBadgeVariant> = {
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" })
 
+// "Maria Papadopoulou" -> "MP", "maria@x.com" -> "M"
+const initials = (name: string) => {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "?"
+
+  const letters = [parts[0], parts.length > 1 ? parts.at(-1) : undefined]
+
+  return letters
+    .map((p) => p?.[0] ?? "")
+    .join("")
+    .toUpperCase()
+}
+
 export const WorkspacePresenter = {
   roleLabel: (role: TWorkspaceRole) => ROLE_LABELS[role],
+
+  initials,
 
   toWorkspaceOption: (workspace: IMyWorkspace): TWorkspaceOption => ({
     id: workspace.id,

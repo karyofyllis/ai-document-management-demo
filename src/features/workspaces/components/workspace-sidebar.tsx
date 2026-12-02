@@ -4,13 +4,13 @@ import {
   CaretUpDownIcon,
   ChatCircleTextIcon,
   CheckIcon,
-  FilesIcon,
+  FolderSimpleIcon,
   PlusIcon,
-  SignOutIcon,
   UsersIcon,
 } from "@phosphor-icons/react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { AppLogo } from "@/components/app-logo"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,7 +23,6 @@ import {
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -32,26 +31,26 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import { RecentChats } from "@/features/ask/components/recent-chats"
-import { useSignOut } from "@/features/auth/hooks/use-sign-out"
 import { TWorkspaceOption } from "@/features/workspaces/data/types"
 
 export interface IWorkspaceSidebarProps {
   workspaceId: string
   workspaces: TWorkspaceOption[]
-  user: { name: string; email: string }
 }
 
 export function WorkspaceSidebar({
   workspaceId,
   workspaces,
-  user,
 }: IWorkspaceSidebarProps) {
   const pathname = usePathname()
-  const { inProgress, handleSignOut } = useSignOut()
 
   const current = workspaces.find((w) => w.id === workspaceId)
   const navItems = [
-    { href: `/w/${workspaceId}`, label: "Documents", icon: FilesIcon },
+    {
+      href: `/w/${workspaceId}`,
+      label: "All files",
+      icon: FolderSimpleIcon,
+    },
     { href: `/w/${workspaceId}/ask`, label: "Ask", icon: ChatCircleTextIcon },
     {
       href: `/w/${workspaceId}/settings/members`,
@@ -71,11 +70,21 @@ export function WorkspaceSidebar({
 
   return (
     <Sidebar>
-      <SidebarHeader>
+      <SidebarHeader className="gap-3 pt-3">
+        <Link href={`/w/${workspaceId}`} className="px-2">
+          <AppLogo />
+        </Link>
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
+              <DropdownMenuTrigger
+                render={
+                  <SidebarMenuButton
+                    size="lg"
+                    className="border bg-background shadow-xs"
+                  />
+                }
+              >
                 <div className="flex min-w-0 flex-1 flex-col text-left">
                   <span className="truncate font-medium">{current?.name}</span>
                   <span className="truncate text-xs text-muted-foreground">
@@ -116,9 +125,12 @@ export function WorkspaceSidebar({
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     isActive={isActive(item.href)}
+                    className="h-9 data-active:font-semibold"
                     render={<Link href={item.href} />}
                   >
-                    <item.icon />
+                    <item.icon
+                      weight={isActive(item.href) ? "fill" : "regular"}
+                    />
                     <span>{item.label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -129,30 +141,6 @@ export function WorkspaceSidebar({
 
         <RecentChats workspaceId={workspaceId} />
       </SidebarContent>
-
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
-                <div className="flex min-w-0 flex-1 flex-col text-left">
-                  <span className="truncate font-medium">{user.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {user.email}
-                  </span>
-                </div>
-                <CaretUpDownIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="min-w-56">
-                <DropdownMenuItem disabled={inProgress} onClick={handleSignOut}>
-                  <SignOutIcon />
-                  Sign out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
     </Sidebar>
   )
 }

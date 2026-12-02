@@ -1,10 +1,7 @@
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { container } from "@/core/container"
 import { requirePageMember } from "@/core/session"
+import { AppTopBar } from "@/features/workspaces/components/app-top-bar"
 import { WorkspaceSidebar } from "@/features/workspaces/components/workspace-sidebar"
 import { WorkspacePresenter } from "@/features/workspaces/lib/workspace.presenter"
 
@@ -26,13 +23,15 @@ export default async function WorkspaceLayout({
       <WorkspaceSidebar
         workspaceId={workspaceId}
         workspaces={workspaceOptions}
-        user={{ name: actor.name, email: actor.email }}
       />
       <SidebarInset>
-        <header className="flex h-12 items-center border-b px-4">
-          <SidebarTrigger />
-        </header>
-        <div className="flex-1 p-6">{children}</div>
+        <AppTopBar
+          workspaceId={workspaceId}
+          user={{ name: actor.name, email: actor.email }}
+        />
+        <div className="mx-auto w-full max-w-screen-2xl flex-1 p-4 md:p-6">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )
