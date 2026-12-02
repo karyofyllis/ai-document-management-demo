@@ -1,22 +1,12 @@
-import {
-  Geist,
-  Geist_Mono,
-  IBM_Plex_Sans,
-  Source_Sans_3,
-} from "next/font/google"
+import { Geist_Mono, Inter } from "next/font/google"
 
 import "./globals.css"
 import { Providers } from "@/app/providers"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 
-const sourceSans3Heading = Source_Sans_3({
-  subsets: ["latin"],
-  variable: "--font-heading",
-})
-
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
+const fontSans = Inter({
+  subsets: ["latin", "greek"],
   variable: "--font-sans",
 })
 
@@ -38,8 +28,7 @@ export default function RootLayout({
         "antialiased",
         fontMono.variable,
         "font-sans",
-        ibmPlexSans.variable,
-        sourceSans3Heading.variable
+        fontSans.variable
       )}
     >
       <body>
