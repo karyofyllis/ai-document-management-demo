@@ -3,8 +3,8 @@ import { GetThumbnail } from "@/domain/documents/use-cases/get-thumbnail.use-cas
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
 
-// Private: only this browser may cache it, and only for a day
-const CACHE_CONTROL = "private, max-age=86400"
+// Revalidate every time (a cheap 304 via ETag): access may have been revoked
+const CACHE_CONTROL = "private, no-cache"
 
 export async function GET(
   req: Request,
