@@ -2,10 +2,11 @@ import { IVisibleFolder } from "@/domain/documents/entities/folder.entity"
 import {
   TBreadcrumbItem,
   TFolderItem,
+  TMoveItem,
   TMoveTarget,
 } from "@/features/documents/data/types"
 
-export const ROOT_NAME = "Documents"
+export const ROOT_NAME = "All files"
 
 const hrefOf = (workspaceId: string, folderId: string | null) =>
   folderId === null
@@ -20,9 +21,23 @@ const toItem = (folder: IVisibleFolder): TFolderItem => ({
   visibility: folder.visibility,
   isRestricted: folder.visibility === "restricted",
   inheritsAcl: folder.inheritsAcl,
+  sharingSourceLabel:
+    folder.parentId === null
+      ? null
+      : folder.inheritsAcl
+        ? "Uses folder sharing"
+        : "Custom sharing",
   canRead: folder.canRead,
   canManage: folder.canManage,
   canAdd: folder.canAdd,
+})
+
+const toMoveItem = (folder: TFolderItem): TMoveItem => ({
+  kind: "folder",
+  id: folder.id,
+  title: folder.name,
+  parentId: folder.parentId,
+  inheritsAcl: folder.inheritsAcl,
 })
 
 const childrenOf = (folders: TFolderItem[], parentId: string | null) =>
@@ -76,9 +91,26 @@ const moveTargets = (
   return targets
 }
 
+const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`
+
+// "2 folders, 5 files"
+const summaryLabel = (folderCount: number, fileCount: number) => {
+  if (folderCount === 0 && fileCount === 0) return "Empty"
+
+  const parts = [
+    folderCount > 0 ? plural(folderCount, "folder", "folders") : null,
+    fileCount > 0 ? plural(fileCount, "file", "files") : null,
+  ]
+
+  return parts.filter(Boolean).join(", ")
+}
+
 export const FolderPresenter = {
   hrefOf,
+  summaryLabel,
   toItem,
+  toMoveItem,
   childrenOf,
   breadcrumbs,
   moveTargets,

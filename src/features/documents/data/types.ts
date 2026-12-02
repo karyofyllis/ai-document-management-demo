@@ -10,16 +10,25 @@ import {
 export type TStatusBadgeVariant =
   "default" | "secondary" | "outline" | "destructive"
 
+export type TFileKind = "pdf" | "doc" | "image" | "text" | "other"
+
 export type TDocumentRow = {
   id: string
   title: string
+  fileKind: TFileKind
   typeLabel: string
   sizeLabel: string
+  pagesLabel: string | null
   status: TDocumentStatus
   statusLabel: string
   statusVariant: TStatusBadgeVariant
+  // Still with the worker: uploaded, extracting or embedding
+  isProcessing: boolean
   errorMessage: string | null
   uploadedLabel: string
+  uploadedShortLabel: string
+  sharingLabel: string
+  sharingSourceLabel: string | null
   visibility: TDocumentVisibility
   isRestricted: boolean
   inheritsAcl: boolean
@@ -35,6 +44,7 @@ export type TFolderItem = {
   visibility: TDocumentVisibility
   isRestricted: boolean
   inheritsAcl: boolean
+  sharingSourceLabel: string | null
   // false when it is only listed as the path to something shared
   canRead: boolean
   canManage: boolean
@@ -132,3 +142,22 @@ export type TMoveItem = {
   parentId: string | null
   inheritsAcl: boolean
 }
+
+// The selected row in the browser
+export type TSelectedItem = { kind: TShareKind; id: string }
+
+// Row actions, shared by the list, the grid and the details panel
+export type TItemActions = {
+  // Members and above; viewers stay read-only
+  canMove: boolean
+  downloadingId: string | null
+  onDownload: (documentId: string) => void
+  onShare: (target: TShareTarget) => void
+  onMove: (item: TMoveItem) => void
+  onRename: (folder: TFolderItem) => void
+  onDelete: (folder: TFolderItem) => void
+}
+
+export type TBrowserItem =
+  | { kind: "folder"; folder: TFolderItem }
+  | { kind: "document"; document: TDocumentRow }

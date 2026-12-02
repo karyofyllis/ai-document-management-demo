@@ -9,7 +9,9 @@ import {
 } from "@/domain/workspaces/entities/member.entity"
 import {
   TDocumentRow,
+  TFileKind,
   TGrantRow,
+  TMoveItem,
   TShareMember,
   TShareOption,
   TStatusBadgeVariant,
@@ -41,6 +43,25 @@ const TYPE_LABELS: Record<string, string> = {
   "image/webp": "WebP",
 }
 
+const IN_PROGRESS_STATUSES: TDocumentStatus[] = [
+  "uploaded",
+  "extracting",
+  "embedding",
+]
+
+const fileKindOf = (mimeType: string): TFileKind => {
+  if (mimeType === "application/pdf") return "pdf"
+  if (
+    mimeType.includes("wordprocessingml") ||
+    mimeType === "application/msword"
+  )
+    return "doc"
+  if (mimeType.startsWith("image/")) return "image"
+  if (mimeType.startsWith("text/")) return "text"
+
+  return "other"
+}
+
 const ROLE_GRANT_LABELS: Record<TWorkspaceRole, string> = {
   owner: "Owners",
   admin: "Admins and above",
@@ -56,6 +77,10 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeStyle: "short",
 })
 
+const shortDateFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+})
+
 const formatSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
@@ -69,18 +94,41 @@ export const DocumentPresenter = {
   toRow: (document: IReadableDocument): TDocumentRow => ({
     id: document.id,
     title: document.title,
+    fileKind: fileKindOf(document.mimeType),
     typeLabel: TYPE_LABELS[document.mimeType] ?? "File",
     sizeLabel: formatSize(document.sizeBytes),
+    pagesLabel:
+      document.pageCount === null
+        ? null
+        : `${document.pageCount} ${document.pageCount === 1 ? "page" : "pages"}`,
     status: document.status,
     statusLabel: STATUS_LABELS[document.status],
     statusVariant: STATUS_VARIANTS[document.status],
+    isProcessing: IN_PROGRESS_STATUSES.includes(document.status),
     errorMessage: document.status === "failed" ? document.error : null,
     uploadedLabel: dateFormat.format(document.createdAt),
+    uploadedShortLabel: shortDateFormat.format(document.createdAt),
+    sharingLabel:
+      document.visibility === "restricted" ? "Restricted" : "Workspace",
+    sharingSourceLabel:
+      document.folderId === null
+        ? null
+        : document.inheritsAcl
+          ? "Uses folder sharing"
+          : "Custom sharing",
     visibility: document.visibility,
     isRestricted: document.visibility === "restricted",
     inheritsAcl: document.inheritsAcl,
     folderId: document.folderId,
     canShare: document.canManage,
+  }),
+
+  toMoveItem: (document: TDocumentRow): TMoveItem => ({
+    kind: "document",
+    id: document.id,
+    title: document.title,
+    parentId: document.folderId,
+    inheritsAcl: document.inheritsAcl,
   }),
 
   // UI hint only: UpdateDocumentSharing validates every grant

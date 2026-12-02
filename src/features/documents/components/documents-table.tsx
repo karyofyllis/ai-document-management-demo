@@ -1,33 +1,13 @@
 "use client"
 
 import {
-  ArrowsOutCardinalIcon,
-  DotsThreeIcon,
-  DownloadSimpleIcon,
-  FilesIcon,
-  FolderIcon,
   LockSimpleIcon,
-  PencilSimpleIcon,
   ShareNetworkIcon,
-  TrashIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react"
 import Link from "next/link"
-import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import {
   Table,
   TableBody,
@@ -36,262 +16,234 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { FileIcon } from "@/features/documents/components/file-icon"
+import { ItemActionsMenu } from "@/features/documents/components/item-actions-menu"
+import { StatusBadge } from "@/features/documents/components/status-badge"
 import {
+  TBrowserItem,
   TDocumentRow,
   TFolderItem,
-  TMoveItem,
-  TShareTarget,
+  TItemActions,
+  TSelectedItem,
 } from "@/features/documents/data/types"
-import { useDocumentsQuery } from "@/features/documents/hooks/use-documents-query"
-import { useDownloadDocumentMutation } from "@/features/documents/hooks/use-download-document-mutation"
+import { cn } from "@/lib/utils"
+
+// Quick actions show on hover or focus; always on touch screens
+const QUICK_ACTIONS_CLASS =
+  "opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-data-[state=selected]/row:opacity-100 pointer-coarse:opacity-100"
 
 export interface IDocumentsTableProps {
-  workspaceId: string
-  folderId: string | null
   folders: TFolderItem[]
-  initialDocuments: TDocumentRow[]
-  // Members and above; viewers stay read-only
-  canMove: boolean
-  onShare: (target: TShareTarget) => void
-  onMove: (item: TMoveItem) => void
-  onRename: (folder: TFolderItem) => void
-  onDelete: (folder: TFolderItem) => void
+  documents: TDocumentRow[]
+  selected: TSelectedItem | null
+  actions: TItemActions
+  onSelect: (item: TSelectedItem) => void
 }
 
 export function DocumentsTable({
-  workspaceId,
-  folderId,
   folders,
-  initialDocuments,
-  canMove,
-  onShare,
-  onMove,
-  onRename,
-  onDelete,
+  documents,
+  selected,
+  actions,
+  onSelect,
 }: IDocumentsTableProps) {
-  const { data: documents, isError } = useDocumentsQuery(
-    workspaceId,
-    folderId,
-    initialDocuments
-  )
-  const downloadMutation = useDownloadDocumentMutation(workspaceId)
+  const router = useRouter()
 
-  const downloadingId = downloadMutation.isPending
-    ? downloadMutation.variables
-    : null
+  const isSelected = (kind: TSelectedItem["kind"], id: string) =>
+    selected?.kind === kind && selected.id === id
 
-  const handleDownload = (documentId: string) => {
-    downloadMutation.mutate(documentId, {
-      onError: (error) => {
-        toast.error(error.message)
-      },
-    })
-  }
+  const handleRowKeyDown = (
+    e: React.KeyboardEvent<HTMLTableRowElement>,
+    item: TSelectedItem,
+    href?: string
+  ) => {
+    if (e.target !== e.currentTarget) return
 
-  const handleMoveDocument = (d: TDocumentRow) => {
-    onMove({
-      kind: "document",
-      id: d.id,
-      title: d.title,
-      parentId: d.folderId,
-      inheritsAcl: d.inheritsAcl,
-    })
-  }
+    if (e.key === "Enter" && href) {
+      router.push(href)
+      return
+    }
 
-  const handleMoveFolder = (f: TFolderItem) => {
-    onMove({
-      kind: "folder",
-      id: f.id,
-      title: f.name,
-      parentId: f.parentId,
-      inheritsAcl: f.inheritsAcl,
-    })
-  }
-
-  if (folders.length === 0 && documents.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <FilesIcon />
-          </EmptyMedia>
-          <EmptyTitle>Nothing here yet</EmptyTitle>
-          <EmptyDescription>
-            Folders and uploaded documents appear here.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault()
+      onSelect(item)
+    }
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      {isError && (
-        <p className="text-sm text-destructive">
-          Could not refresh the list. Showing the last known documents.
-        </p>
-      )}
+    <Table>
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead className="w-full">Name</TableHead>
+          <TableHead className="hidden md:table-cell">Uploaded</TableHead>
+          <TableHead className="hidden md:table-cell">Size</TableHead>
+          <TableHead className="hidden lg:table-cell">Sharing</TableHead>
+          <TableHead>
+            <span className="sr-only">Actions</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {folders.map((f) => {
+          const item: TBrowserItem = { kind: "folder", folder: f }
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Size</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Uploaded</TableHead>
-            <TableHead className="w-12">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {folders.map((f) => (
-            <TableRow key={f.id}>
-              <TableCell className="max-w-80" colSpan={5}>
-                <div className="flex items-center gap-2">
-                  <FolderIcon
-                    weight="fill"
-                    className="size-4 shrink-0 text-muted-foreground"
-                  />
+          return (
+            <TableRow
+              key={f.id}
+              tabIndex={0}
+              data-state={isSelected("folder", f.id) ? "selected" : undefined}
+              className="group/row h-12 cursor-default outline-none focus-visible:bg-muted/50 data-[state=selected]:bg-accent"
+              onClick={() => onSelect({ kind: "folder", id: f.id })}
+              onDoubleClick={() => router.push(f.href)}
+              onKeyDown={(e) =>
+                handleRowKeyDown(e, { kind: "folder", id: f.id }, f.href)
+              }
+            >
+              <TableCell className="max-w-0">
+                <div className="flex items-center gap-3">
+                  <FileIcon kind="folder" className="size-6" />
                   <Link
                     href={f.href}
-                    className="truncate font-medium hover:underline"
+                    className="truncate font-medium hover:text-primary hover:underline"
+                    onClick={(e) => e.stopPropagation()}
                   >
                     {f.name}
                   </Link>
-                  {f.isRestricted && (
-                    <Badge variant="outline">
-                      <LockSimpleIcon />
-                      Restricted
-                    </Badge>
-                  )}
                   {!f.canRead && (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="hidden truncate text-xs text-muted-foreground sm:inline">
                       Only items shared with you
                     </span>
                   )}
                 </div>
               </TableCell>
-              <TableCell>
-                {f.canManage && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Actions for ${f.name}`}
-                        />
-                      }
-                    >
-                      <DotsThreeIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => onRename(f)}>
-                        <PencilSimpleIcon />
-                        Rename
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleMoveFolder(f)}>
-                        <ArrowsOutCardinalIcon />
-                        Move
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          onShare({ kind: "folder", id: f.id, title: f.name })
-                        }
-                      >
-                        <ShareNetworkIcon />
-                        Share
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => onDelete(f)}
-                      >
-                        <TrashIcon />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+              <TableCell className="hidden text-muted-foreground md:table-cell">
+                —
               </TableCell>
-            </TableRow>
-          ))}
-
-          {documents.map((d) => (
-            <TableRow key={d.id}>
-              <TableCell className="max-w-80">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-medium">{d.title}</span>
-                  {d.isRestricted && (
-                    <Badge variant="outline">
-                      <LockSimpleIcon />
-                      Restricted
-                    </Badge>
+              <TableCell className="hidden text-muted-foreground md:table-cell">
+                —
+              </TableCell>
+              <TableCell className="hidden lg:table-cell">
+                <SharingCell isRestricted={f.isRestricted} />
+              </TableCell>
+              <TableCell>
+                <div className="flex items-center justify-end gap-1">
+                  {f.canManage && (
+                    <QuickShareButton
+                      className={QUICK_ACTIONS_CLASS}
+                      label={`Share ${f.name}`}
+                      onClick={() =>
+                        actions.onShare({
+                          kind: "folder",
+                          id: f.id,
+                          title: f.name,
+                        })
+                      }
+                    />
                   )}
+                  <ItemActionsMenu item={item} actions={actions} />
                 </div>
               </TableCell>
-              <TableCell>{d.typeLabel}</TableCell>
-              <TableCell className="tabular-nums">{d.sizeLabel}</TableCell>
-              <TableCell>
-                <Badge variant={d.statusVariant}>{d.statusLabel}</Badge>
-                {d.errorMessage && (
-                  <p className="mt-1 max-w-56 text-xs whitespace-normal text-destructive">
-                    {d.errorMessage}
-                  </p>
-                )}
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                {d.uploadedLabel}
-              </TableCell>
-              <TableCell>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Actions for ${d.title}`}
-                      />
-                    }
-                  >
-                    <DotsThreeIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      disabled={downloadingId === d.id}
-                      onClick={() => handleDownload(d.id)}
-                    >
-                      <DownloadSimpleIcon />
-                      Download
-                    </DropdownMenuItem>
-                    {d.canShare && canMove && (
-                      <DropdownMenuItem onClick={() => handleMoveDocument(d)}>
-                        <ArrowsOutCardinalIcon />
-                        Move
-                      </DropdownMenuItem>
+            </TableRow>
+          )
+        })}
+
+        {documents.map((d) => {
+          const item: TBrowserItem = { kind: "document", document: d }
+
+          return (
+            <TableRow
+              key={d.id}
+              tabIndex={0}
+              data-state={isSelected("document", d.id) ? "selected" : undefined}
+              className="group/row h-12 cursor-default outline-none focus-visible:bg-muted/50 data-[state=selected]:bg-accent"
+              onClick={() => onSelect({ kind: "document", id: d.id })}
+              onKeyDown={(e) =>
+                handleRowKeyDown(e, { kind: "document", id: d.id })
+              }
+            >
+              <TableCell className="max-w-0">
+                <div className="flex items-center gap-3">
+                  <FileIcon kind={d.fileKind} className="size-6" />
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium">{d.title}</span>
+                    {d.errorMessage && (
+                      <span className="truncate text-xs text-destructive">
+                        {d.errorMessage}
+                      </span>
                     )}
-                    {d.canShare && (
-                      <DropdownMenuItem
-                        onClick={() =>
-                          onShare({
-                            kind: "document",
-                            id: d.id,
-                            title: d.title,
-                          })
-                        }
-                      >
-                        <ShareNetworkIcon />
-                        Share
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                  </div>
+                  <StatusBadge document={d} />
+                </div>
+              </TableCell>
+              <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                {d.uploadedShortLabel}
+              </TableCell>
+              <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums md:table-cell">
+                {d.sizeLabel}
+              </TableCell>
+              <TableCell className="hidden lg:table-cell">
+                <SharingCell isRestricted={d.isRestricted} />
+              </TableCell>
+              <TableCell>
+                <div className="flex items-center justify-end gap-1">
+                  {d.canShare && (
+                    <QuickShareButton
+                      className={QUICK_ACTIONS_CLASS}
+                      label={`Share ${d.title}`}
+                      onClick={() =>
+                        actions.onShare({
+                          kind: "document",
+                          id: d.id,
+                          title: d.title,
+                        })
+                      }
+                    />
+                  )}
+                  <ItemActionsMenu item={item} actions={actions} />
+                </div>
               </TableCell>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+          )
+        })}
+      </TableBody>
+    </Table>
+  )
+}
+
+function SharingCell({ isRestricted }: { isRestricted: boolean }) {
+  return (
+    <span className="flex items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground">
+      {isRestricted && <LockSimpleIcon className="size-4" />}
+      {!isRestricted && <UsersThreeIcon className="size-4" />}
+      {isRestricted ? "Restricted" : "Workspace"}
+    </span>
+  )
+}
+
+function QuickShareButton({
+  label,
+  className,
+  onClick,
+}: {
+  label: string
+  className?: string
+  onClick: () => void
+}) {
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    onClick()
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className={cn("hidden sm:inline-flex", className)}
+      aria-label={label}
+      onClick={handleClick}
+    >
+      <ShareNetworkIcon />
+      Share
+    </Button>
   )
 }

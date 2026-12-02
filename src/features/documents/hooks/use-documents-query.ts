@@ -3,10 +3,9 @@ import { DocumentsApi } from "@/features/documents/apis/documents-api"
 import { TDocumentRow } from "@/features/documents/data/types"
 
 const POLL_INTERVAL_MS = 3000
-const IN_PROGRESS_STATUSES = ["uploaded", "extracting", "embedding"]
 
 const hasDocumentsInProgress = (documents?: TDocumentRow[]) =>
-  documents?.some((d) => IN_PROGRESS_STATUSES.includes(d.status)) ?? false
+  documents?.some((d) => d.isProcessing) ?? false
 
 // Prefix of every folder's list: invalidating it refreshes them all
 export const documentsQueryKey = (workspaceId: string) => [
