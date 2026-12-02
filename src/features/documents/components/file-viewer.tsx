@@ -1,17 +1,17 @@
 "use client"
 
 import {
-  ArrowLeftIcon,
   CaretLeftIcon,
   CaretRightIcon,
   CircleNotchIcon,
   DownloadSimpleIcon,
   FolderSimpleIcon,
   ShareFatIcon,
+  XIcon,
 } from "@phosphor-icons/react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Fragment, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -93,16 +93,31 @@ export function FileViewer({
     onDelete: () => undefined,
   }
 
+  // Esc closes the preview, unless a dialog or menu is open
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return
+      if (shareTarget || moveItem) return
+      if (window.document.querySelector("[role=menu]")) return
+
+      router.push(folderHref)
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, folderHref, shareTarget, moveItem])
+
   return (
-    <div className="flex h-[calc(100svh-6rem)] flex-col gap-4 md:h-[calc(100svh-7rem)]">
-      <header className="flex flex-wrap items-center gap-3">
+    <div className="flex h-svh flex-col bg-background">
+      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b bg-card px-3 py-2.5 md:px-4">
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Back to folder"
+          aria-label="Close preview"
           render={<Link href={folderHref} />}
         >
-          <ArrowLeftIcon />
+          <XIcon />
         </Button>
         <FileIcon kind={document.fileKind} className="size-9" />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -168,8 +183,8 @@ export function FileViewer({
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 gap-4">
-        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border bg-muted/50">
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden bg-muted/60">
           {canPreview && inlineUrlQuery.isPending && (
             <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
           )}
@@ -220,7 +235,7 @@ export function FileViewer({
         {isPanelOpen && (
           <aside
             aria-label="Details"
-            className="hidden w-80 shrink-0 overflow-y-auto rounded-2xl border bg-card shadow-sm lg:block"
+            className="hidden w-80 shrink-0 overflow-y-auto border-l bg-card lg:block"
           >
             <DetailsPanel
               item={{ kind: "document", document }}

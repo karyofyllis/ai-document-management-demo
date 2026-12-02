@@ -1,4 +1,4 @@
-import { DocumentsView } from "@/app/w/[workspaceId]/documents-view"
+import { DocumentsView } from "@/app/w/[workspaceId]/(shell)/documents-view"
 
 export default async function FolderPage({
   params,
