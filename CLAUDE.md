@@ -21,6 +21,7 @@ bun run typecheck
 bun run lint
 bun run knip   # always run with lint: unused files, exports, dependencies
 bun run test   # Vitest (`bun test` would run Bun's own runner)
+bun run e2e    # Cypress, against the running app (bun run dev + docker db/redis)
 ```
 
 ## Hard rules
