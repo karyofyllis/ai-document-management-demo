@@ -1,5 +1,6 @@
 import { IActor } from "@/domain/shared/actor"
 import { IInvitation } from "@/domain/workspaces/entities/invitation.entity"
+import { IWorkspace } from "@/domain/workspaces/entities/workspace.entity"
 import {
   IMember,
   TWorkspaceRole,
@@ -20,6 +21,7 @@ export const makeActor = (id: string): IActor => ({
 })
 
 export class FakeWorkspaceRepository implements IWorkspaceRepository {
+  workspaces: IWorkspace[] = []
   members: IMember[] = []
 
   addMember(workspaceId: string, userId: string, role: TWorkspaceRole) {
@@ -42,6 +44,7 @@ export class FakeWorkspaceRepository implements IWorkspaceRepository {
       createdAt: new Date(),
     }
 
+    this.workspaces.push(workspace)
     this.addMember(workspace.id, input.ownerId, "owner")
 
     return workspace
@@ -67,8 +70,14 @@ export class FakeWorkspaceRepository implements IWorkspaceRepository {
     return this.members.filter((m) => m.workspaceId === workspaceId)
   }
 
-  async listForUser() {
-    return []
+  async listForUser(userId: string) {
+    return this.members
+      .filter((m) => m.userId === userId)
+      .flatMap((m) => {
+        const workspace = this.workspaces.find((w) => w.id === m.workspaceId)
+
+        return workspace ? [{ ...workspace, role: m.role }] : []
+      })
   }
 }
 
