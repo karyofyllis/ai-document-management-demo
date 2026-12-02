@@ -112,7 +112,8 @@ export type TGrantRow = {
   access: TGrantAccess
 }
 
-export type TUploadItemStatus = "hashing" | "uploading" | "done" | "error"
+export type TUploadItemStatus =
+  "waiting" | "hashing" | "uploading" | "done" | "error"
 
 export type TUploadItem = {
   id: string

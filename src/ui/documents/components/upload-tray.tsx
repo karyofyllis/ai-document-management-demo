@@ -14,6 +14,7 @@ import { TUploadItem } from "@/ui/documents/data/types"
 import { cn } from "@/shared/lib/utils"
 
 const STATUS_TEXT = {
+  waiting: "Waiting...",
   hashing: "Preparing...",
   uploading: "Uploading...",
   done: "Uploaded",
@@ -34,7 +35,10 @@ export function UploadTray({
   const [isCollapsed, setIsCollapsed] = useState(false)
 
   const activeCount = items.filter(
-    (i) => i.status === "hashing" || i.status === "uploading"
+    (i) =>
+      i.status === "waiting" ||
+      i.status === "hashing" ||
+      i.status === "uploading"
   ).length
   const title =
     activeCount > 0
@@ -83,6 +87,9 @@ export function UploadTray({
                     weight="fill"
                     className="size-4 shrink-0 text-destructive"
                   />
+                )}
+                {item.status === "waiting" && (
+                  <CircleNotchIcon className="size-4 shrink-0 text-muted-foreground" />
                 )}
                 {(item.status === "hashing" || item.status === "uploading") && (
                   <CircleNotchIcon className="size-4 shrink-0 animate-spin text-muted-foreground" />

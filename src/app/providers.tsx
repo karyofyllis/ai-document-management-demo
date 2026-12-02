@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { useState } from "react"
 import { Toaster } from "@/shared/components/ui/sonner"
+import { UploadsProvider } from "@/ui/documents/components/uploads-provider"
 
 export interface IProvidersProps {
   children: React.ReactNode
@@ -18,7 +19,7 @@ export function Providers({ children }: IProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <UploadsProvider>{children}</UploadsProvider>
       <Toaster richColors />
     </QueryClientProvider>
   )

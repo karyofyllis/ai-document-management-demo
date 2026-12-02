@@ -4,6 +4,9 @@ import { documentsQueryKey } from "@/ui/documents/hooks/use-documents-query"
 import { putToStorage, sha256Hex } from "@/ui/documents/lib/file-upload"
 
 export type TUploadDocumentInput = {
+  workspaceId: string
+  // null = workspace root
+  folderId: string | null
   file: File
   mimeType: string
   idempotencyKey: string
@@ -11,14 +14,13 @@ export type TUploadDocumentInput = {
   onProgress: (ratio: number) => void
 }
 
-export const useUploadDocumentMutation = (
-  workspaceId: string,
-  folderId: string | null
-) => {
+export const useUploadDocumentMutation = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: async ({
+      workspaceId,
+      folderId,
       file,
       mimeType,
       idempotencyKey,
@@ -50,7 +52,7 @@ export const useUploadDocumentMutation = (
         isDuplicate: request.deduplicated && !request.upload,
       }
     },
-    onSettled: () =>
+    onSettled: (_data, _error, { workspaceId }) =>
       queryClient.invalidateQueries({
         queryKey: documentsQueryKey(workspaceId),
       }),

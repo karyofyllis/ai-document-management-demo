@@ -41,7 +41,7 @@ import { FolderPanel } from "@/ui/documents/components/folder-panel"
 import { MoveDialog } from "@/ui/documents/components/move-dialog"
 import { ShareDialog } from "@/ui/documents/components/share-dialog"
 import { UploadDropArea } from "@/ui/documents/components/upload-drop-area"
-import { UploadTray } from "@/ui/documents/components/upload-tray"
+import { useUploads } from "@/ui/documents/components/uploads-provider"
 import {
   TBrowserItem,
   TDocumentRow,
@@ -51,7 +51,6 @@ import {
   TSelectedItem,
   TShareTarget,
 } from "@/ui/documents/data/types"
-import { useDocumentUploads } from "@/ui/documents/hooks/use-document-uploads"
 import { useDocumentsQuery } from "@/ui/documents/hooks/use-documents-query"
 import { useDownloadDocumentMutation } from "@/ui/documents/hooks/use-download-document-mutation"
 import { useFoldersQuery } from "@/ui/documents/hooks/use-folders-query"
@@ -109,7 +108,7 @@ export function DocumentsBrowser({
     folderId,
     initialDocuments
   )
-  const uploads = useDocumentUploads(workspaceId, folderId, maxBytes)
+  const uploads = useUploads()
   const downloadMutation = useDownloadDocumentMutation(workspaceId)
   const children = FolderPresenter.childrenOf(folders, folderId)
   const { rows } = useSortedItems(children, documents, sorting)
@@ -163,8 +162,12 @@ export function DocumentsBrowser({
     inputRef.current?.click()
   }
 
+  const handleFiles = (files: File[]) => {
+    uploads.handleFiles(files, { workspaceId, folderId, maxBytes })
+  }
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    uploads.handleFiles(Array.from(e.target.files ?? []))
+    handleFiles(Array.from(e.target.files ?? []))
     e.target.value = ""
   }
 
@@ -222,7 +225,7 @@ export function DocumentsBrowser({
           enabled={canAdd}
           targetName={folderName}
           className="min-h-80 flex-1"
-          onFiles={uploads.handleFiles}
+          onFiles={handleFiles}
         >
           {isEmpty && (
             <Empty className="h-full min-h-[28rem] rounded-2xl border-2 border-dashed border-primary/40 bg-accent/50">
@@ -338,11 +341,6 @@ export function DocumentsBrowser({
         </SheetContent>
       </Sheet>
 
-      <UploadTray
-        items={uploads.items}
-        hasFinished={uploads.hasFinished}
-        onClearFinished={uploads.handleClearFinished}
-      />
       <ShareDialog
         workspaceId={workspaceId}
         target={shareTarget}
