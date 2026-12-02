@@ -52,6 +52,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.92.0",
+    "recharts": "3.8.0",
     "reflect-metadata": "^0.2.2",
     "server-only": "^0.0.1",
     "shadcn": "^4.23.1",

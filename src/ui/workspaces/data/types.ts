@@ -7,6 +7,7 @@ export type TWorkspaceOption = {
   name: string
   href: string
   roleLabel: string
+  canViewUsage: boolean
 }
 
 export type TMemberRow = {

@@ -41,7 +41,24 @@ describe("WorkspacePresenter.toWorkspaceOption", () => {
       name: "Acme",
       href: "/w/ws-1",
       roleLabel: "Owner",
+      canViewUsage: true,
     })
+  })
+
+  it.each([
+    ["admin", true],
+    ["member", false],
+    ["viewer", false],
+  ] as const)("lets an %s see usage: %s", (role, canViewUsage) => {
+    const option = WorkspacePresenter.toWorkspaceOption({
+      id: "ws-1",
+      name: "Acme",
+      slug: "acme-abc123",
+      role,
+      createdAt: new Date(),
+    })
+
+    expect(option.canViewUsage).toBe(canViewUsage)
   })
 })
 

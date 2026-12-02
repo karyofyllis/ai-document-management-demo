@@ -2,6 +2,7 @@
 
 import {
   CaretUpDownIcon,
+  ChartBarIcon,
   ChatCircleTextIcon,
   CheckIcon,
   FolderSimpleIcon,
@@ -60,6 +61,15 @@ export function WorkspaceSidebar({
       label: "Members",
       icon: UsersIcon,
     },
+    ...(current?.canViewUsage
+      ? [
+          {
+            href: `/w/${workspaceId}/settings/usage`,
+            label: "Usage",
+            icon: ChartBarIcon,
+          },
+        ]
+      : []),
   ]
 
   // Sections own their sub-pages: a saved chat under Ask, a folder under Documents

@@ -1,5 +1,6 @@
 import { IInvitation } from "@/domain/workspaces/entities/invitation.entity"
 import {
+  hasMinRole,
   IMember,
   INVITABLE_ROLES,
   TWorkspaceRole,
@@ -53,6 +54,7 @@ export const WorkspacePresenter = {
     name: workspace.name,
     href: `/w/${workspace.id}`,
     roleLabel: ROLE_LABELS[workspace.role],
+    canViewUsage: hasMinRole(workspace.role, "admin"),
   }),
 
   toMemberRow: (member: IMember, meId: string): TMemberRow => ({
