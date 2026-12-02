@@ -8,6 +8,7 @@ import {
 import { container } from "@/core/container"
 import { requirePageActor } from "@/core/session"
 import { AppError } from "@/domain/shared/app-error"
+import { AuthShell } from "@/features/auth/components/auth-shell"
 import { SignOutButton } from "@/features/auth/components/sign-out-button"
 import { AcceptInvitationCard } from "@/features/workspaces/components/accept-invitation-card"
 import { WorkspacePresenter } from "@/features/workspaces/lib/workspace.presenter"
@@ -34,7 +35,7 @@ export default async function InvitePage({
   const invitation = await findInvitation(actor, invitationId)
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-6">
+    <AuthShell>
       {invitation && (
         <AcceptInvitationCard
           invitation={WorkspacePresenter.toInvitationView(invitation)}
@@ -54,6 +55,6 @@ export default async function InvitePage({
           </CardFooter>
         </Card>
       )}
-    </main>
+    </AuthShell>
   )
 }
