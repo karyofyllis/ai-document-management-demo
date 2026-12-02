@@ -150,6 +150,10 @@ export const documents = pgTable(
       t.status,
       t.updatedAt
     ),
+    // Reconciliation scans every workspace for rows stuck in progress
+    index("documents_in_progress_updated_idx")
+      .on(t.updatedAt)
+      .where(sql`${t.status} in ('uploaded', 'extracting', 'embedding')`),
   ]
 )
 

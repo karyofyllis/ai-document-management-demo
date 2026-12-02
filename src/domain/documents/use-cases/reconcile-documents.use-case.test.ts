@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { TDocumentStatus } from "@/domain/documents/entities/document.entity"
+import {
+  MAX_PROCESSING_ATTEMPTS,
+  TDocumentStatus,
+} from "@/domain/documents/entities/document.entity"
 import {
   FakeDocumentQueue,
   FakeDocumentRepository,
@@ -54,7 +57,7 @@ describe("ReconcileDocuments", () => {
     await addDocument("d", "ready", minutesAgo(60))
     await addDocument("e", "failed", minutesAgo(60))
 
-    const requeued = await useCase.execute({ now })
+    const { requeued } = await useCase.execute({ now })
 
     expect(requeued).toEqual(["a", "b"])
     expect(queue.requeued.map((j) => j.documentId)).toEqual(["a", "b"])
@@ -68,8 +71,41 @@ describe("ReconcileDocuments", () => {
     storage.put(stored.r2Key, 100)
     storage.put(partial.r2Key, 40)
 
-    const requeued = await useCase.execute({ now })
+    const { requeued, deleted } = await useCase.execute({ now })
 
     expect(requeued).toEqual(["f"])
+    expect(deleted).toEqual([])
+  })
+
+  it("deletes an upload whose file never arrived after a day", async () => {
+    await addDocument("old", "uploaded", minutesAgo(25 * 60))
+    await addDocument("young", "uploaded", minutesAgo(60))
+
+    const { deleted } = await useCase.execute({ now })
+
+    expect(deleted).toEqual(["old"])
+    expect(await repo.findById("ws-1", "old")).toBeNull()
+    expect(await repo.findById("ws-1", "young")).not.toBeNull()
+  })
+
+  it("marks a document failed once it used up its attempts", async () => {
+    await addDocument("poison", "extracting", minutesAgo(20))
+    repo.attempts.set("poison", MAX_PROCESSING_ATTEMPTS)
+
+    const { requeued, failed } = await useCase.execute({ now })
+    const document = await repo.findById("ws-1", "poison")
+
+    expect(requeued).toEqual([])
+    expect(failed).toEqual(["poison"])
+    expect(document?.status).toBe("failed")
+  })
+
+  it("checks processing steps before abandoned uploads", async () => {
+    await addDocument("upload", "uploaded", minutesAgo(90))
+    await addDocument("stuck", "embedding", minutesAgo(20))
+
+    const stuck = await repo.findStuck(minutesAgo(15))
+
+    expect(stuck.map((d) => d.id)).toEqual(["stuck", "upload"])
   })
 })

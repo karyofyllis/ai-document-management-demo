@@ -8,6 +8,7 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   or,
   sql,
 } from "drizzle-orm"
@@ -473,7 +474,13 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
     await this.db
       .update(documents)
       .set({ status: "failed", error: error.slice(0, 500) })
-      .where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, id)))
+      .where(
+        and(
+          eq(documents.workspaceId, workspaceId),
+          eq(documents.id, id),
+          ne(documents.status, "ready")
+        )
+      )
   }
 
   async replaceChunksAndMarkReady(
@@ -520,6 +527,10 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
         id: documents.id,
         workspaceId: documents.workspaceId,
         status: documents.status,
+        r2Key: documents.r2Key,
+        sizeBytes: documents.sizeBytes,
+        attempts: documents.attempts,
+        updatedAt: documents.updatedAt,
       })
       .from(documents)
       .where(
@@ -528,7 +539,19 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
           lt(documents.updatedAt, updatedBefore)
         )
       )
-      .orderBy(asc(documents.updatedAt))
+      .orderBy(sql`${documents.status} = 'uploaded'`, asc(documents.updatedAt))
       .limit(STUCK_SCAN_LIMIT)
+  }
+
+  async deleteAbandonedUpload(workspaceId: string, id: string) {
+    await this.db
+      .delete(documents)
+      .where(
+        and(
+          eq(documents.workspaceId, workspaceId),
+          eq(documents.id, id),
+          eq(documents.status, "uploaded")
+        )
+      )
   }
 }

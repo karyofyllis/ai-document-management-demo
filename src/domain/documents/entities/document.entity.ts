@@ -8,6 +8,9 @@ export const DOCUMENT_STATUSES = [
 
 export type TDocumentStatus = (typeof DOCUMENT_STATUSES)[number]
 
+// A document that keeps crashing the worker is marked failed instead of requeued forever
+export const MAX_PROCESSING_ATTEMPTS = 10
+
 export type TDocumentVisibility = "workspace" | "restricted"
 
 export const ALLOWED_UPLOAD_MIME_TYPES = [

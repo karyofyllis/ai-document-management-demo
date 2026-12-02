@@ -66,15 +66,18 @@ await maintenanceQueue.upsertJobScheduler(
 const maintenanceWorker = new Worker(
   MAINTENANCE_QUEUE,
   async () => {
-    const requeued = await resolve(ReconcileDocuments).execute({
+    const result = await resolve(ReconcileDocuments).execute({
       now: new Date(),
     })
 
-    if (requeued.length > 0) {
-      logger.warn({ requeued }, "re-enqueued stuck documents")
-    }
+    const hasChanges =
+      result.requeued.length > 0 ||
+      result.failed.length > 0 ||
+      result.deleted.length > 0
 
-    return { requeued }
+    if (hasChanges) logger.warn(result, "reconciled stuck documents")
+
+    return result
   },
   { connection }
 )

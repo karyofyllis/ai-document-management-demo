@@ -1,0 +1,1 @@
+CREATE INDEX "documents_in_progress_updated_idx" ON "documents" USING btree ("updated_at") WHERE "documents"."status" in ('uploaded', 'extracting', 'embedding');

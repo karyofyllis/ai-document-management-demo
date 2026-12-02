@@ -44,6 +44,11 @@ export interface IStuckDocumentRef {
   id: string
   workspaceId: string
   status: TDocumentStatus
+  r2Key: string
+  sizeBytes: number
+  // Processing attempts started so far
+  attempts: number
+  updatedAt: Date
 }
 
 export interface IDocumentRepository {
@@ -103,6 +108,7 @@ export interface IDocumentRepository {
     id: string,
     step: TProcessingStep
   ): Promise<void>
+  // Never overwrites a document that is already ready
   markFailed(workspaceId: string, id: string, error: string): Promise<void>
   // One transaction: replace all chunks of the document, then mark it ready
   replaceChunksAndMarkReady(
@@ -110,6 +116,9 @@ export interface IDocumentRepository {
     id: string,
     processed: IProcessedDocument
   ): Promise<void>
-  // System-level scan for the reconciliation job (all workspaces)
+  // System-level scan for the reconciliation job (all workspaces).
+  // Processing steps come first, so abandoned uploads cannot fill the limit
   findStuck(updatedBefore: Date): Promise<IStuckDocumentRef[]>
+  // Only while still `uploaded`: the bytes never arrived
+  deleteAbandonedUpload(workspaceId: string, id: string): Promise<void>
 }

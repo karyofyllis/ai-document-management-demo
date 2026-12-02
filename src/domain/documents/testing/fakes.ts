@@ -254,6 +254,9 @@ export class FakeDocumentRepository implements IDocumentRepository {
   }
 
   async markFailed(workspaceId: string, id: string, error: string) {
+    const document = await this.findById(workspaceId, id)
+    if (document?.status === "ready") return
+
     this.update(workspaceId, id, { status: "failed", error })
   }
 
@@ -277,7 +280,31 @@ export class FakeDocumentRepository implements IDocumentRepository {
           ["uploaded", "extracting", "embedding"].includes(d.status) &&
           d.updatedAt < updatedBefore
       )
-      .map((d) => ({ id: d.id, workspaceId: d.workspaceId, status: d.status }))
+      .sort(
+        (a, b) =>
+          Number(a.status === "uploaded") - Number(b.status === "uploaded") ||
+          a.updatedAt.getTime() - b.updatedAt.getTime()
+      )
+      .map((d) => ({
+        id: d.id,
+        workspaceId: d.workspaceId,
+        status: d.status,
+        r2Key: d.r2Key,
+        sizeBytes: d.sizeBytes,
+        attempts: this.attempts.get(d.id) ?? 0,
+        updatedAt: d.updatedAt,
+      }))
+  }
+
+  async deleteAbandonedUpload(workspaceId: string, id: string) {
+    this.documents = this.documents.filter(
+      (d) =>
+        !(
+          d.workspaceId === workspaceId &&
+          d.id === id &&
+          d.status === "uploaded"
+        )
+    )
   }
 }
 
