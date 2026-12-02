@@ -15,6 +15,7 @@ import { R2StorageGateway } from "@/infrastructure/storage/r2-storage.gateway.im
 import { CanvasThumbnailGateway } from "@/infrastructure/thumbnails/canvas-thumbnail.gateway.impl"
 import { INFRA_TOKENS } from "@/infrastructure/tokens"
 import { DrizzleLlmUsageRepository } from "@/infrastructure/usage/drizzle-llm-usage.repository.impl"
+import { DrizzleUsageReportRepository } from "@/infrastructure/usage/drizzle-usage-report.repository.impl"
 import { DrizzleInvitationRepository } from "@/infrastructure/workspaces/drizzle-invitation.repository.impl"
 import { DrizzleWorkspaceRepository } from "@/infrastructure/workspaces/drizzle-workspace.repository.impl"
 
@@ -65,6 +66,9 @@ const createContainer = () => {
     .bind(TOKENS.ConversationRepository)
     .to(DrizzleConversationRepository)
   container.bind(TOKENS.LlmUsageRepository).to(DrizzleLlmUsageRepository)
+  container
+    .bind(TOKENS.UsageReportRepository)
+    .to(DrizzleUsageReportRepository)
   container.bind(TOKENS.StorageGateway).to(R2StorageGateway)
   container.bind(TOKENS.DocumentQueueGateway).to(BullMqDocumentQueueGateway)
   container.bind(TOKENS.ThumbnailGateway).to(CanvasThumbnailGateway)
