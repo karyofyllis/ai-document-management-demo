@@ -132,6 +132,21 @@ describe("AskPresenter.toErrorMessage", () => {
     expect(AskPresenter.toErrorMessage(error)).toBe("Slow down")
   })
 
+  it("shows the wait from a 429 body", () => {
+    const error = new Error(
+      JSON.stringify({
+        error: {
+          code: "RATE_LIMITED",
+          message: "Too many requests. Try again in 12 seconds",
+        },
+      })
+    )
+
+    expect(AskPresenter.toErrorMessage(error)).toBe(
+      "Too many requests. Try again in 12 seconds"
+    )
+  })
+
   it("falls back for json without a message", () => {
     expect(AskPresenter.toErrorMessage(new Error("{}"))).toBe(
       "Something went wrong"

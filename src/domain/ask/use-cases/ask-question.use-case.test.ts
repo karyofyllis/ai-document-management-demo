@@ -208,6 +208,7 @@ describe("AskQuestion", () => {
         code: "RATE_LIMITED",
         status: 429,
         retryAfterSeconds: 12,
+        message: "Too many requests. Try again in 12 seconds",
       })
       await expect(result).rejects.toBeInstanceOf(AppError)
       expect(conversationRepo.turns).toHaveLength(0)

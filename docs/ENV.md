@@ -43,6 +43,19 @@ scattered through the code.
   and `CHAT_MAX_TOKENS` (800) configure the Ask answer. `CHAT_TEMPERATURE` applies to OpenAI only;
   Claude 5 models ignore it, so it is not sent.
 
+## Rate limits (Phase 9a)
+- Per-user token buckets in Redis (`src/infrastructure/redis/token-bucket.script.ts`). Empty bucket → 429
+  with `Retry-After`.
+- Uploads: `RATE_UPLOAD_CAPACITY` (10) requests, refilled at `RATE_UPLOAD_REFILL_PER_SEC` (0.17, one per ~6 s).
+- Ask: `RATE_ASK_TOKENS_CAPACITY` (100000) model tokens, refilled at `RATE_ASK_TOKENS_REFILL_PER_SEC` (50).
+  A question reserves (instructions + prompt + `CHAT_MAX_TOKENS`) × 6 agent steps, about 47k with 8
+  sources, and gets back what it did not use when the answer ends. The capacity fits two asks in flight.
+  A reservation above capacity is capped at the capacity.
+- If Redis is down the limiter lets requests through (logged as a warning), so Ask has no spend limit
+  during an outage.
+- To try the 429 locally, set a small capacity (e.g. `RATE_ASK_TOKENS_CAPACITY=1000`), restart `next dev`
+  and ask twice quickly: the first ask takes the whole (capped) bucket, the second gets the 429.
+
 ## Adding a variable (checklist)
 1. Add it to the schema in `src/core/env.ts` (type, default).
 2. Add it to `.env.example` in the right group with a comment.

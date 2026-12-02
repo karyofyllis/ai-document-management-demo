@@ -41,7 +41,7 @@ export const env = createEnv({
 
     RATE_UPLOAD_CAPACITY: z.coerce.number().positive().default(10),
     RATE_UPLOAD_REFILL_PER_SEC: z.coerce.number().positive().default(0.17),
-    RATE_ASK_TOKENS_CAPACITY: z.coerce.number().positive().default(40000),
+    RATE_ASK_TOKENS_CAPACITY: z.coerce.number().positive().default(100000),
     RATE_ASK_TOKENS_REFILL_PER_SEC: z.coerce.number().positive().default(50),
 
     WORKER_CONCURRENCY: z.coerce.number().int().positive().default(2),
