@@ -5,6 +5,7 @@ import {
   IDocumentGrant,
   IReaderScope,
   rolesCoveredBy,
+  toReaderScope,
 } from "@/domain/documents/entities/document-access.entity"
 import { IDocument } from "@/domain/documents/entities/document.entity"
 import { TWorkspaceRole } from "@/domain/workspaces/entities/member.entity"
@@ -96,5 +97,31 @@ describe("document access", () => {
     expect(
       canReadDocument(otherScope, doc({ visibility: "workspace" }), [])
     ).toBe(false)
+  })
+})
+
+describe("toReaderScope", () => {
+  it.each([
+    ["owner", true],
+    ["admin", true],
+    ["member", false],
+    ["viewer", false],
+  ] as const)("%s sees everything = %s", (role, expected) => {
+    const member = {
+      id: "m-1",
+      workspaceId: "ws-1",
+      userId: "alice",
+      name: "Alice",
+      email: "alice@example.com",
+      role,
+      createdAt: new Date(),
+    }
+
+    expect(toReaderScope(member)).toEqual({
+      workspaceId: "ws-1",
+      userId: "alice",
+      role,
+      seesAll: expected,
+    })
   })
 })
