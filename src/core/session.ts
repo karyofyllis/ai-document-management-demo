@@ -27,23 +27,6 @@ export const requireActor = async () => {
   return actor
 }
 
-export const requireMember = async (
-  workspaceId: string,
-  minRole: TWorkspaceRole
-) => {
-  const actor = await requireActor()
-  const member = await container.requireMember.execute(
-    workspaceId,
-    actor.id,
-    minRole
-  )
-
-  return {
-    actor,
-    member,
-  }
-}
-
 // Page variants: redirect to sign-in or render the not-found page
 export const requirePageActor = async (next: string) => {
   const actor = await getActor()

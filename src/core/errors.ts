@@ -1,7 +1,6 @@
 import { AppError } from "@/domain/shared/app-error"
 
 export { AppError } from "@/domain/shared/app-error"
-export type { IAppErrorOptions, TAppErrorCode } from "@/domain/shared/app-error"
 
 export const toHttpResponse = (error: unknown) => {
   if (!(error instanceof AppError)) {
