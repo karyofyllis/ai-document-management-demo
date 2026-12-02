@@ -29,6 +29,7 @@ describe("AskQuestion", () => {
   let chatModel: FakeChatModel
   let usageRepo: FakeLlmUsageRepository
   let conversationRepo: FakeConversationRepository
+  let embeddings: FakeEmbeddingGateway
   let useCase: AskQuestion
 
   // Each user gets their own chat unless a test says otherwise
@@ -56,9 +57,10 @@ describe("AskQuestion", () => {
     chatModel = new FakeChatModel()
     usageRepo = new FakeLlmUsageRepository()
     conversationRepo = new FakeConversationRepository()
+    embeddings = new FakeEmbeddingGateway()
     useCase = new AskQuestion(
       fixture.allowedDocuments,
-      new FakeEmbeddingGateway(),
+      embeddings,
       retriever,
       chatModel,
       usageRepo,
@@ -264,6 +266,36 @@ describe("AskQuestion", () => {
         answer: "The answer ",
         status: "failed",
       })
+    })
+
+    it("saves a failed turn when the search fails before streaming", async () => {
+      embeddings.error = new Error("embedding service down")
+
+      await expect(ask("bob", "holiday")).rejects.toThrow("service down")
+      expect(conversationRepo.turns[0]).toMatchObject({
+        answer: "",
+        status: "failed",
+      })
+    })
+
+    it("does not call the model when stopped while searching", async () => {
+      const controller = new AbortController()
+      controller.abort()
+
+      const attempt = useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        input: {
+          conversationId: makeConversationId("chat-bob"),
+          messageId: "m-1",
+          question: "holiday",
+        },
+        abortSignal: controller.signal,
+      })
+
+      await expect(attempt).rejects.toThrow()
+      expect(chatModel.calls).toHaveLength(0)
+      expect(conversationRepo.turns[0]).toMatchObject({ status: "stopped" })
     })
 
     it("saves the not found answer", async () => {

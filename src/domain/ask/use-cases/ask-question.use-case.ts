@@ -19,7 +19,11 @@ import {
 import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
 import { IRetrieverGateway } from "@/domain/ask/ports/retriever.gateway"
 import { IReaderScope } from "@/domain/documents/entities/document-access.entity"
-import { IEmbeddingGateway } from "@/domain/documents/ports/embedding.gateway"
+import {
+  EmbeddingFailedError,
+  IEmbeddingGateway,
+  IEmbeddingUsage,
+} from "@/domain/documents/ports/embedding.gateway"
 import { ILlmUsageRepository } from "@/domain/documents/ports/llm-usage.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { inject, injectable } from "@/domain/shared/di"
@@ -110,17 +114,26 @@ export class AskQuestion {
       question: trimmed,
     })
 
-    const embedded = await this.embeddings.embed([trimmed])
-    await this.recordUsage({
-      workspaceId,
-      userId: scope.userId,
-      kind: "embed",
-      model: embedded.model,
-      inputTokens: embedded.inputTokens,
-      outputTokens: 0,
-      costUsd: embedded.costUsd,
-      latencyMs: embedded.latencyMs,
-    })
+    // Nothing streams yet: a failure here must not leave the turn "answering"
+    try {
+      return await this.answer(scope, turnId, trimmed, abortSignal)
+    } catch (error) {
+      await this.finishTurn(scope, turnId, {
+        answer: "",
+        citations: [],
+        status: abortSignal?.aborted ? "stopped" : "failed",
+      })
+      throw error
+    }
+  }
+
+  private async answer(
+    scope: IReaderScope,
+    turnId: string,
+    question: string,
+    abortSignal?: AbortSignal
+  ): Promise<IAskAnswer> {
+    const embedded = await this.embed(scope, question, abortSignal)
 
     // Both searches filter by the reader's ACL inside the query
     const [byVector, byText] = await Promise.all([
@@ -129,7 +142,7 @@ export class AskQuestion {
         embedded.embeddings[0],
         CANDIDATES_PER_SEARCH
       ),
-      this.retriever.textSearch(scope, trimmed, CANDIDATES_PER_SEARCH),
+      this.retriever.textSearch(scope, question, CANDIDATES_PER_SEARCH),
     ])
     const sources = fuseRankings([byVector, byText], {
       k: RRF_K,
@@ -146,11 +159,14 @@ export class AskQuestion {
       return { citations: [], textStream: single(NOT_FOUND_ANSWER) }
     }
 
+    // Stopped while searching: do not start (and pay for) the answer
+    abortSignal?.throwIfAborted()
+
     const citations = sources.map((s, index) => toCitation(s, index + 1))
 
     const chat = this.chatModel.stream({
       instructions: ASK_INSTRUCTIONS,
-      prompt: buildAskPrompt(trimmed, sources),
+      prompt: buildAskPrompt(question, sources),
       abortSignal,
     })
 
@@ -161,6 +177,36 @@ export class AskQuestion {
         { scope, turnId, citations },
         abortSignal
       ),
+    }
+  }
+
+  private async embed(
+    scope: IReaderScope,
+    question: string,
+    abortSignal?: AbortSignal
+  ) {
+    const recordUsage = async (usage: IEmbeddingUsage) => {
+      await this.recordUsage({
+        workspaceId: scope.workspaceId,
+        userId: scope.userId,
+        kind: "embed",
+        model: usage.model,
+        inputTokens: usage.inputTokens,
+        outputTokens: 0,
+        costUsd: usage.costUsd,
+        latencyMs: usage.latencyMs,
+      })
+    }
+
+    try {
+      const embedded = await this.embeddings.embed([question], { abortSignal })
+
+      await recordUsage(embedded)
+
+      return embedded
+    } catch (error) {
+      if (error instanceof EmbeddingFailedError) await recordUsage(error.usage)
+      throw error
     }
   }
 
