@@ -51,9 +51,23 @@ export const DocumentsApi = {
       { method: "POST" }
     ),
 
-  list: (workspaceId: string) =>
+  list: (workspaceId: string, folderId: string | null) =>
     apiRequest<TListDocumentsResponse>(
-      `/api/workspaces/${workspaceId}/documents`
+      folderId
+        ? `/api/workspaces/${workspaceId}/documents?folderId=${folderId}`
+        : `/api/workspaces/${workspaceId}/documents`
+    ),
+
+  move: (workspaceId: string, documentId: string, folderId: string | null) =>
+    apiRequest<null>(
+      `/api/workspaces/${workspaceId}/documents/${documentId}/move`,
+      { method: "POST", body: JSON.stringify({ folderId }) }
+    ),
+
+  resetSharing: (workspaceId: string, documentId: string) =>
+    apiRequest<null>(
+      `/api/workspaces/${workspaceId}/documents/${documentId}/sharing`,
+      { method: "DELETE" }
     ),
 
   downloadUrl: (

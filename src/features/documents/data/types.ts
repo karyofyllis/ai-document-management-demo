@@ -102,3 +102,33 @@ export type TUploadItem = {
   status: TUploadItemStatus
   error?: string
 }
+
+export type TShareKind = "document" | "folder"
+
+export type TShareTarget = {
+  kind: TShareKind
+  id: string
+  title: string
+}
+
+// Document or folder sharing, in one shape for the share dialog
+export type TSharing = {
+  kind: TShareKind
+  id: string
+  title: string
+  ownerId: string
+  visibility: TDocumentVisibility
+  grants: IDocumentGrant[]
+  inheritsAcl: boolean
+  // The folder it inherits from; null at the workspace root
+  parentName: string | null
+}
+
+// Something to move: a document or a folder
+export type TMoveItem = {
+  kind: TShareKind
+  id: string
+  title: string
+  parentId: string | null
+  inheritsAcl: boolean
+}

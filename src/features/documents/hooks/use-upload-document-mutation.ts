@@ -11,7 +11,10 @@ export type TUploadDocumentInput = {
   onProgress: (ratio: number) => void
 }
 
-export const useUploadDocumentMutation = (workspaceId: string) => {
+export const useUploadDocumentMutation = (
+  workspaceId: string,
+  folderId: string | null
+) => {
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -33,7 +36,7 @@ export const useUploadDocumentMutation = (workspaceId: string) => {
           sizeBytes: file.size,
           mimeType,
           sha256,
-          folderId: null,
+          folderId,
         },
         idempotencyKey
       )

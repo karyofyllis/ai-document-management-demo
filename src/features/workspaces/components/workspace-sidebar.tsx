@@ -60,10 +60,14 @@ export function WorkspaceSidebar({
     },
   ]
 
-  // Sections own their sub-pages, e.g. a saved chat under Ask
-  const isActive = (href: string) =>
-    pathname === href ||
-    (href !== `/w/${workspaceId}` && pathname.startsWith(`${href}/`))
+  // Sections own their sub-pages: a saved chat under Ask, a folder under Documents
+  const isActive = (href: string) => {
+    if (href === `/w/${workspaceId}`) {
+      return pathname === href || pathname.startsWith(`${href}/folders/`)
+    }
+
+    return pathname === href || pathname.startsWith(`${href}/`)
+  }
 
   return (
     <Sidebar>

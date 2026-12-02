@@ -5,9 +5,13 @@ import { useUploadDocumentMutation } from "@/features/documents/hooks/use-upload
 import { DocumentPresenter } from "@/features/documents/lib/document.presenter"
 import { resolveMimeType } from "@/features/documents/lib/file-upload"
 
-export const useDocumentUploads = (workspaceId: string, maxBytes: number) => {
+export const useDocumentUploads = (
+  workspaceId: string,
+  folderId: string | null,
+  maxBytes: number
+) => {
   const [items, setItems] = useState<TUploadItem[]>([])
-  const uploadMutation = useUploadDocumentMutation(workspaceId)
+  const uploadMutation = useUploadDocumentMutation(workspaceId, folderId)
 
   const hasFinished = items.some(
     (i) => i.status === "done" || i.status === "error"

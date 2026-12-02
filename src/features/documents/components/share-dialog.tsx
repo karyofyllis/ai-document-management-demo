@@ -8,42 +8,37 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { TDocumentRow } from "@/features/documents/data/types"
-import { useDocumentSharingQuery } from "@/features/documents/hooks/use-document-sharing-query"
-import { ShareDocumentForm } from "@/features/documents/components/share-document-form"
+import { ShareForm } from "@/features/documents/components/share-form"
+import { TShareTarget } from "@/features/documents/data/types"
+import { useSharingQuery } from "@/features/documents/hooks/use-sharing-query"
 import { useMembersQuery } from "@/features/workspaces/hooks/use-members-query"
 
-export interface IShareDocumentDialogProps {
+export interface IShareDialogProps {
   workspaceId: string
-  document: TDocumentRow | null
+  target: TShareTarget | null
   onClose: () => void
 }
 
-export function ShareDocumentDialog({
+export function ShareDialog({
   workspaceId,
-  document,
+  target,
   onClose,
-}: IShareDocumentDialogProps) {
-  const sharingQuery = useDocumentSharingQuery(
-    workspaceId,
-    document?.id ?? null
-  )
-  const membersQuery = useMembersQuery(workspaceId, document !== null)
+}: IShareDialogProps) {
+  const sharingQuery = useSharingQuery(workspaceId, target)
+  const membersQuery = useMembersQuery(workspaceId, target !== null)
 
   const isLoading = sharingQuery.isPending || membersQuery.isPending
   const errorMessage =
     sharingQuery.error?.message ?? membersQuery.error?.message
+  const title = target?.kind === "folder" ? "Share folder" : "Share document"
 
   return (
-    <Dialog
-      open={document !== null}
-      onOpenChange={(open) => !open && onClose()}
-    >
+    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Share document</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="truncate">
-            {document?.title}
+            {target?.title}
           </DialogDescription>
         </DialogHeader>
 
@@ -59,7 +54,8 @@ export function ShareDocumentDialog({
         )}
 
         {!errorMessage && sharingQuery.data && membersQuery.data && (
-          <ShareDocumentForm
+          <ShareForm
+            key={`${sharingQuery.data.kind}-${sharingQuery.data.id}`}
             workspaceId={workspaceId}
             sharing={sharingQuery.data}
             members={membersQuery.data}

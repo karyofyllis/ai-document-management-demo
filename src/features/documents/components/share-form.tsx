@@ -1,7 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { TrashIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, TrashIcon } from "@phosphor-icons/react"
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -20,9 +20,11 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { TGrantAccess } from "@/domain/documents/entities/document-access.entity"
-import { TDocumentSharing, TShareMember } from "@/features/documents/data/types"
-import { useUpdateDocumentSharingMutation } from "@/features/documents/hooks/use-update-document-sharing-mutation"
+import { TShareMember, TSharing } from "@/features/documents/data/types"
+import { useResetSharingMutation } from "@/features/documents/hooks/use-reset-sharing-mutation"
+import { useUpdateSharingMutation } from "@/features/documents/hooks/use-update-sharing-mutation"
 import { DocumentPresenter } from "@/features/documents/lib/document.presenter"
+import { SharingPresenter } from "@/features/documents/lib/sharing.presenter"
 import {
   ShareDocumentSchema,
   TShareDocumentValues,
@@ -38,22 +40,28 @@ const ACCESS_OPTIONS = [
   { value: "manage", label: "Can share" },
 ]
 
-export interface IShareDocumentFormProps {
+export interface IShareFormProps {
   workspaceId: string
-  sharing: TDocumentSharing
+  sharing: TSharing
   members: TShareMember[]
   onClose: () => void
 }
 
-export function ShareDocumentForm({
+export function ShareForm({
   workspaceId,
   sharing,
   members,
   onClose,
-}: IShareDocumentFormProps) {
-  const updateMutation = useUpdateDocumentSharingMutation(
+}: IShareFormProps) {
+  const updateMutation = useUpdateSharingMutation(
     workspaceId,
-    sharing.documentId
+    sharing.kind,
+    sharing.id
+  )
+  const resetMutation = useResetSharingMutation(
+    workspaceId,
+    sharing.kind,
+    sharing.id
   )
   const form = useForm<TShareDocumentValues>({
     resolver: zodResolver(ShareDocumentSchema),
@@ -68,12 +76,14 @@ export function ShareDocumentForm({
   })
   const visibility = useWatch({ control: form.control, name: "visibility" })
 
-  const inProgress = updateMutation.isPending
+  const inProgress = updateMutation.isPending || resetMutation.isPending
   const isRestricted = visibility === "restricted"
+  const inheritanceNote = SharingPresenter.inheritanceNote(sharing)
+  const canReset = !!sharing.parentName && !sharing.inheritsAcl
   const personOptions = DocumentPresenter.toPersonOptions(
     members,
     fields,
-    sharing.uploadedBy
+    sharing.ownerId
   )
   const roleOptions = DocumentPresenter.toRoleOptions(fields)
 
@@ -99,6 +109,18 @@ export function ShareDocumentForm({
     update(index, { ...fields[index], access })
   }
 
+  const handleReset = () => {
+    resetMutation.mutate(undefined, {
+      onSuccess: () => {
+        toast.success(`Now uses the sharing of ${sharing.parentName}`)
+        onClose()
+      },
+      onError: (error) => {
+        toast.error(error.message)
+      },
+    })
+  }
+
   const handleSubmit = (data: TShareDocumentValues) => {
     updateMutation.mutate(data, {
       onSuccess: () => {
@@ -117,6 +139,26 @@ export function ShareDocumentForm({
       onSubmit={form.handleSubmit(handleSubmit)}
       noValidate
     >
+      {inheritanceNote && (
+        <div className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <span className="flex-1 text-muted-foreground">
+            {inheritanceNote}
+          </span>
+          {canReset && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleReset}
+              disabled={inProgress}
+            >
+              <ArrowCounterClockwiseIcon />
+              Use folder sharing
+            </Button>
+          )}
+        </div>
+      )}
+
       <FieldGroup>
         <Controller
           control={form.control}
@@ -142,7 +184,9 @@ export function ShareDocumentForm({
                 </SelectContent>
               </Select>
               <FieldDescription>
-                The uploader, owners and admins can always see it.
+                {SharingPresenter.ownerHint(sharing)}
+                {sharing.kind === "folder" &&
+                  " Folders and documents inside follow unless they have their own sharing."}
               </FieldDescription>
             </Field>
           )}

@@ -26,17 +26,20 @@ const STATUS_TEXT = {
 
 export interface IDocumentDropzoneProps {
   workspaceId: string
+  // null = workspace root
+  folderId: string | null
   maxBytes: number
 }
 
 export function DocumentDropzone({
   workspaceId,
+  folderId,
   maxBytes,
 }: IDocumentDropzoneProps) {
   const [isDragging, setIsDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const { items, hasFinished, handleFiles, handleClearFinished } =
-    useDocumentUploads(workspaceId, maxBytes)
+    useDocumentUploads(workspaceId, folderId, maxBytes)
 
   const maxSizeLabel = DocumentPresenter.formatSize(maxBytes)
 
