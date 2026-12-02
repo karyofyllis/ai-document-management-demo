@@ -12,7 +12,7 @@ import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
 import { ITextExtractorGateway } from "@/domain/documents/ports/text-extractor.gateway"
 import { IThumbnailGateway } from "@/domain/documents/ports/thumbnail.gateway"
 import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
-import { IAuditLogRepository } from "@/domain/shared/ports/audit-log.repository"
+import { ILogger } from "@/domain/shared/ports/logger"
 import {
   IRateLimit,
   IRateLimiterGateway,
@@ -26,7 +26,6 @@ const token = <T>(name: string): ServiceIdentifier<T> => Symbol.for(name)
 // DI keys for ports and settings; use cases are keyed by their class
 export const TOKENS = {
   AgentActionRepository: token<IAgentActionRepository>("AgentActionRepository"),
-  AuditLogRepository: token<IAuditLogRepository>("AuditLogRepository"),
   ChatModelGateway: token<IChatModelGateway>("ChatModelGateway"),
   ConversationRepository: token<IConversationRepository>(
     "ConversationRepository"
@@ -37,6 +36,7 @@ export const TOKENS = {
   EmbeddingGateway: token<IEmbeddingGateway>("EmbeddingGateway"),
   FolderRepository: token<IFolderRepository>("FolderRepository"),
   LlmUsageRepository: token<ILlmUsageRepository>("LlmUsageRepository"),
+  Logger: token<ILogger>("Logger"),
   RateLimiterGateway: token<IRateLimiterGateway>("RateLimiterGateway"),
   StorageGateway: token<IStorageGateway>("StorageGateway"),
   TextExtractorGateway: token<ITextExtractorGateway>("TextExtractorGateway"),

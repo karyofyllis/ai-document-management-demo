@@ -1,7 +1,4 @@
-import {
-  IAuditEntry,
-  IAuditLogRepository,
-} from "@/domain/shared/ports/audit-log.repository"
+import { ILogger } from "@/domain/shared/ports/logger"
 import {
   IRateLimitInput,
   IRateLimiterGateway,
@@ -36,10 +33,15 @@ export class FakeRateLimiter implements IRateLimiterGateway {
   }
 }
 
-export class FakeAuditLog implements IAuditLogRepository {
-  entries: IAuditEntry[] = []
+export class FakeLogger implements ILogger {
+  warnings: { message: string; context?: Record<string, unknown> }[] = []
+  errors: { message: string; context?: Record<string, unknown> }[] = []
 
-  async record(entry: IAuditEntry) {
-    this.entries.push(entry)
+  warn(message: string, context?: Record<string, unknown>) {
+    this.warnings.push({ message, context })
+  }
+
+  error(message: string, context?: Record<string, unknown>) {
+    this.errors.push({ message, context })
   }
 }

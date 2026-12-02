@@ -24,6 +24,7 @@ import { ILlmUsageRepository } from "@/domain/documents/ports/llm-usage.reposito
 import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { inject, injectable } from "@/domain/shared/di"
+import { ILogger } from "@/domain/shared/ports/logger"
 import {
   IRateLimit,
   IRateLimiterGateway,
@@ -93,7 +94,8 @@ export class AskQuestion {
     private readonly rateLimiter: IRateLimiterGateway,
     @inject(TOKENS.AskRateLimit) private readonly rateLimit: IRateLimit,
     @inject(TOKENS.ChatMaxOutputTokens)
-    private readonly maxOutputTokens: number
+    private readonly maxOutputTokens: number,
+    @inject(TOKENS.Logger) private readonly logger: ILogger
   ) {}
 
   async execute({
@@ -149,8 +151,8 @@ export class AskQuestion {
 
     // Nothing streams yet: a failure here must not leave the turn "answering"
     try {
-      // Asked again with the same message: the earlier attempt's cards can no longer be approved
-      await this.actionRepo.expirePendingForTurn(workspaceId, turnId)
+      // Asked again with the same message: the earlier attempt's cards can no longer be approved, and are hidden
+      await this.actionRepo.supersedeTurn(workspaceId, turnId)
 
       return await this.answer(
         { scope, turnId, citations: [], reservation },
@@ -314,13 +316,25 @@ export class AskQuestion {
   ) {
     await this.conversationRepo
       .finishTurn(scope.workspaceId, turnId, input)
-      .catch(() => undefined)
+      .catch((error) => {
+        this.logger.error("turn not saved", {
+          workspaceId: scope.workspaceId,
+          turnId,
+          status: input.status,
+          error,
+        })
+      })
   }
 
   // Usage is bookkeeping: a failed insert must not break the answer
   private async recordUsage(
     input: Parameters<ILlmUsageRepository["record"]>[0]
   ) {
-    await this.usageRepo.record(input).catch(() => undefined)
+    await this.usageRepo.record(input).catch((error) => {
+      this.logger.warn("chat usage not recorded", {
+        workspaceId: input.workspaceId,
+        error,
+      })
+    })
   }
 }

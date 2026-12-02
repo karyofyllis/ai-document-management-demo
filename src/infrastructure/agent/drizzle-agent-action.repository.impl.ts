@@ -1,5 +1,5 @@
-import { and, asc, eq, gt } from "drizzle-orm"
-import { agentActions } from "@/db/schema"
+import { and, asc, eq, gt, isNull } from "drizzle-orm"
+import { agentActions, auditLog } from "@/db/schema"
 import {
   IAgentAction,
   IAgentActionResult,
@@ -9,6 +9,7 @@ import {
   IAgentActionRepository,
   ICreateAgentActionInput,
 } from "@/domain/agent/ports/agent-action.repository"
+import { IAuditEntry } from "@/domain/shared/audit-entry"
 import { isUuid } from "@/domain/shared/ids"
 import { TDb } from "@/infrastructure/db/client"
 import { inject, injectable } from "@/domain/shared/di"
@@ -29,6 +30,7 @@ const toAction = (row: TRow): IAgentAction => ({
   result: row.result as unknown as IAgentActionResult | null,
   expiresAt: row.expiresAt,
   resolvedAt: row.resolvedAt,
+  supersededAt: row.supersededAt,
   createdAt: row.createdAt,
 })
 
@@ -81,35 +83,48 @@ export class DrizzleAgentActionRepository implements IAgentActionRepository {
     return rows.length === 1
   }
 
-  async reject(workspaceId: string, id: string, now: Date) {
-    const rows = await this.db
-      .update(agentActions)
-      .set({ status: "rejected", resolvedAt: now })
-      .where(
-        and(
-          byId(workspaceId, id),
-          eq(agentActions.status, "pending"),
-          gt(agentActions.expiresAt, now)
+  // Both rows or neither: an outcome is never stored without its audit entry
+  async reject(workspaceId: string, id: string, now: Date, audit: IAuditEntry) {
+    return await this.db.transaction(async (tx) => {
+      const rows = await tx
+        .update(agentActions)
+        .set({ status: "rejected", resolvedAt: now })
+        .where(
+          and(
+            byId(workspaceId, id),
+            eq(agentActions.status, "pending"),
+            gt(agentActions.expiresAt, now)
+          )
         )
-      )
-      .returning({ id: agentActions.id })
+        .returning({ id: agentActions.id })
+      if (rows.length === 0) return false
 
-    return rows.length === 1
+      await tx.insert(auditLog).values(audit)
+
+      return true
+    })
   }
 
   async finish(
     workspaceId: string,
     id: string,
     status: "done" | "failed",
-    result: IAgentActionResult
+    result: IAgentActionResult,
+    audit: IAuditEntry
   ) {
-    await this.db
-      .update(agentActions)
-      .set({
-        status,
-        result: result as unknown as Record<string, unknown>,
-      })
-      .where(and(byId(workspaceId, id), eq(agentActions.status, "running")))
+    await this.db.transaction(async (tx) => {
+      const rows = await tx
+        .update(agentActions)
+        .set({
+          status,
+          result: result as unknown as Record<string, unknown>,
+        })
+        .where(and(byId(workspaceId, id), eq(agentActions.status, "running")))
+        .returning({ id: agentActions.id })
+      if (rows.length === 0) return
+
+      await tx.insert(auditLog).values(audit)
+    })
   }
 
   async expire(workspaceId: string, id: string) {
@@ -119,17 +134,22 @@ export class DrizzleAgentActionRepository implements IAgentActionRepository {
       .where(and(byId(workspaceId, id), eq(agentActions.status, "pending")))
   }
 
-  async expirePendingForTurn(workspaceId: string, turnId: string) {
-    await this.db
-      .update(agentActions)
-      .set({ status: "expired" })
-      .where(
-        and(
-          eq(agentActions.workspaceId, workspaceId),
-          eq(agentActions.turnId, turnId),
-          eq(agentActions.status, "pending")
-        )
-      )
+  async supersedeTurn(workspaceId: string, turnId: string) {
+    const ofTurn = and(
+      eq(agentActions.workspaceId, workspaceId),
+      eq(agentActions.turnId, turnId)
+    )
+
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(agentActions)
+        .set({ status: "expired" })
+        .where(and(ofTurn, eq(agentActions.status, "pending")))
+      await tx
+        .update(agentActions)
+        .set({ supersededAt: new Date() })
+        .where(and(ofTurn, isNull(agentActions.supersededAt)))
+    })
   }
 
   async listForConversation(workspaceId: string, conversationId: string) {
@@ -139,7 +159,8 @@ export class DrizzleAgentActionRepository implements IAgentActionRepository {
       .where(
         and(
           eq(agentActions.workspaceId, workspaceId),
-          eq(agentActions.conversationId, conversationId)
+          eq(agentActions.conversationId, conversationId),
+          isNull(agentActions.supersededAt)
         )
       )
       .orderBy(asc(agentActions.createdAt))

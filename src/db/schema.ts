@@ -384,6 +384,8 @@ export const agentActions = pgTable(
     result: jsonb("result").$type<Record<string, unknown>>(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    // The turn was asked again: this card belongs to the earlier attempt
+    supersededAt: timestamp("superseded_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

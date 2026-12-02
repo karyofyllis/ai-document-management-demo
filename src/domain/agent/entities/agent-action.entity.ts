@@ -113,6 +113,8 @@ export interface IAgentAction {
   result: IAgentActionResult | null
   expiresAt: Date
   resolvedAt: Date | null
+  // Set when the turn is asked again: the card belongs to an earlier attempt
+  supersededAt: Date | null
   createdAt: Date
 }
 

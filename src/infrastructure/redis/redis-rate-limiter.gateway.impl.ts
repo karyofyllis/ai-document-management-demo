@@ -4,13 +4,17 @@ import {
   IRateLimiterGateway,
   IRateLimitResult,
 } from "@/domain/shared/ports/rate-limiter.gateway"
-import { injectable } from "@/domain/shared/di"
+import { inject, injectable } from "@/domain/shared/di"
+import { ILogger } from "@/domain/shared/ports/logger"
+import { TOKENS } from "@/domain/shared/tokens"
 import { createRedis } from "@/infrastructure/redis/client"
 import { TOKEN_BUCKET_SCRIPT } from "@/infrastructure/redis/token-bucket.script"
 
 @injectable()
 export class RedisRateLimiterGateway implements IRateLimiterGateway {
   private redis?: Redis
+
+  constructor(@inject(TOKENS.Logger) private readonly logger: ILogger) {}
 
   private getRedis() {
     this.redis ??= createRedis()
@@ -40,15 +44,20 @@ export class RedisRateLimiterGateway implements IRateLimiterGateway {
     try {
       return await this.run(input, false)
     } catch (error) {
-      // console, not the pino logger: pages load this module and pino's dev transport breaks there
-      console.warn("rate limiter unavailable, allowing request", error)
+      this.logger.warn("rate limiter unavailable, allowing request", {
+        key: input.key,
+        error,
+      })
       return { allowed: true, retryAfterSeconds: 0 }
     }
   }
 
   async adjust(input: IRateLimitInput) {
     await this.run(input, true).catch((error) => {
-      console.warn("rate limiter unavailable, adjustment skipped", error)
+      this.logger.warn("rate limiter unavailable, adjustment skipped", {
+        key: input.key,
+        error,
+      })
     })
   }
 }

@@ -18,7 +18,8 @@ import { MoveFolder } from "@/domain/documents/use-cases/move-folder.use-case"
 import { RenameDocument } from "@/domain/documents/use-cases/rename-document.use-case"
 import { RenameFolder } from "@/domain/documents/use-cases/rename-folder.use-case"
 import { inject, injectable } from "@/domain/shared/di"
-import { IAuditLogRepository } from "@/domain/shared/ports/audit-log.repository"
+import { IAuditEntry } from "@/domain/shared/audit-entry"
+import { ILogger } from "@/domain/shared/ports/logger"
 import { TOKENS } from "@/domain/shared/tokens"
 
 export type TActionDecision = "approve" | "reject"
@@ -44,8 +45,7 @@ export class ResolveAction {
     private readonly allowedDocuments: AllowedDocuments,
     @inject(TOKENS.AgentActionRepository)
     private readonly repo: IAgentActionRepository,
-    @inject(TOKENS.AuditLogRepository)
-    private readonly auditLog: IAuditLogRepository,
+    @inject(TOKENS.Logger) private readonly logger: ILogger,
     @inject(CreateFolder) private readonly createFolder: CreateFolder,
     @inject(RenameFolder) private readonly renameFolder: RenameFolder,
     @inject(RenameDocument) private readonly renameDocument: RenameDocument,
@@ -89,9 +89,25 @@ export class ResolveAction {
     if (!claimed) return this.alreadyHandled(await this.reload(actor, action))
 
     const { status, result } = await this.run(actor, action)
+    const audit = this.auditEntry(actor, action, "agent_action.approved", {
+      status,
+      result,
+    })
 
-    await this.repo.finish(workspaceId, action.id, status, result)
-    await this.audit(actor, action, "agent_action.approved", { status, result })
+    // The change already happened: report it even if its outcome and audit entry could not be saved
+    try {
+      await this.repo.finish(workspaceId, action.id, status, result, audit)
+    } catch (error) {
+      this.logger.error("agent action outcome and audit entry not saved", {
+        workspaceId,
+        actionId: action.id,
+        status,
+        result,
+        error,
+      })
+
+      return { ...action, status, result, resolvedAt: now }
+    }
 
     return await this.reload(actor, action)
   }
@@ -100,12 +116,16 @@ export class ResolveAction {
     if (action.status === "rejected") return action
     if (action.status !== "pending") return this.alreadyHandled(action)
 
-    const rejected = await this.repo.reject(action.workspaceId, action.id, now)
-    if (!rejected) return this.alreadyHandled(await this.reload(actor, action))
-
-    await this.audit(actor, action, "agent_action.rejected", {
+    const audit = this.auditEntry(actor, action, "agent_action.rejected", {
       status: "rejected",
     })
+    const rejected = await this.repo.reject(
+      action.workspaceId,
+      action.id,
+      now,
+      audit
+    )
+    if (!rejected) return this.alreadyHandled(await this.reload(actor, action))
 
     return await this.reload(actor, action)
   }
@@ -290,28 +310,26 @@ export class ResolveAction {
     return { items, createdFolderId }
   }
 
-  // Kept apart from agent_actions on purpose: no foreign key, so deleting the chat keeps the record
-  private async audit(
+  // No foreign key to the action or the chat: deleting the chat keeps the record
+  private auditEntry(
     actor: IActor,
     action: IAgentAction,
     name: string,
     outcome: Record<string, unknown>
-  ) {
-    await this.auditLog
-      .record({
-        workspaceId: action.workspaceId,
-        actorId: actor.id,
-        action: name,
-        targetType: "agent_action",
-        targetId: action.id,
-        meta: {
-          kind: action.kind,
-          summary: action.summary.text,
-          args: action.args,
-          conversationId: action.conversationId,
-          ...outcome,
-        },
-      })
-      .catch(() => undefined)
+  ): IAuditEntry {
+    return {
+      workspaceId: action.workspaceId,
+      actorId: actor.id,
+      action: name,
+      targetType: "agent_action",
+      targetId: action.id,
+      meta: {
+        kind: action.kind,
+        summary: action.summary.text,
+        args: action.args,
+        conversationId: action.conversationId,
+        ...outcome,
+      },
+    }
   }
 }

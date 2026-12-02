@@ -1,0 +1,1 @@
+ALTER TABLE "agent_actions" ADD COLUMN "superseded_at" timestamp with time zone;

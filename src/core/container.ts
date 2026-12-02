@@ -5,13 +5,13 @@ import { DrizzleAgentActionRepository } from "@/infrastructure/agent/drizzle-age
 import { AiSdkChatModelGateway } from "@/infrastructure/ai/ai-sdk-chat-model.gateway.impl"
 import { OpenAiEmbeddingGateway } from "@/infrastructure/ai/openai-embedding.gateway.impl"
 import { TiktokenTokenizer } from "@/infrastructure/ai/tiktoken-tokenizer.impl"
-import { DrizzleAuditLogRepository } from "@/infrastructure/audit/drizzle-audit-log.repository.impl"
 import { DrizzleConversationRepository } from "@/infrastructure/ask/drizzle-conversation.repository.impl"
 import { DrizzleRetrieverGateway } from "@/infrastructure/ask/drizzle-retriever.gateway.impl"
 import { db } from "@/infrastructure/db/client"
 import { DrizzleDocumentRepository } from "@/infrastructure/documents/drizzle-document.repository.impl"
 import { DrizzleFolderRepository } from "@/infrastructure/documents/drizzle-folder.repository.impl"
 import { TikaTextExtractorGateway } from "@/infrastructure/extraction/tika-text-extractor.gateway.impl"
+import { ConsoleLogger } from "@/infrastructure/logging/console-logger.impl"
 import { BullMqDocumentQueueGateway } from "@/infrastructure/queue/bullmq-document-queue.gateway.impl"
 import { RedisRateLimiterGateway } from "@/infrastructure/redis/redis-rate-limiter.gateway.impl"
 import { R2StorageGateway } from "@/infrastructure/storage/r2-storage.gateway.impl"
@@ -72,6 +72,7 @@ const createContainer = () => {
     .toConstantValue(env.RECONCILE_STUCK_AFTER_MINUTES)
 
   // Ports
+  container.bind(TOKENS.Logger).to(ConsoleLogger)
   container.bind(TOKENS.WorkspaceRepository).to(DrizzleWorkspaceRepository)
   container.bind(TOKENS.InvitationRepository).to(DrizzleInvitationRepository)
   container.bind(TOKENS.DocumentRepository).to(DrizzleDocumentRepository)
@@ -81,7 +82,6 @@ const createContainer = () => {
     .to(DrizzleConversationRepository)
   container.bind(TOKENS.LlmUsageRepository).to(DrizzleLlmUsageRepository)
   container.bind(TOKENS.AgentActionRepository).to(DrizzleAgentActionRepository)
-  container.bind(TOKENS.AuditLogRepository).to(DrizzleAuditLogRepository)
   container.bind(TOKENS.UsageReportRepository).to(DrizzleUsageReportRepository)
   container.bind(TOKENS.StorageGateway).to(R2StorageGateway)
   container.bind(TOKENS.RateLimiterGateway).to(RedisRateLimiterGateway)

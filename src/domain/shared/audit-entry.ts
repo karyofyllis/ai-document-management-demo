@@ -7,7 +7,3 @@ export interface IAuditEntry {
   // A copy of what happened: it must outlive the rows it describes
   meta: Record<string, unknown>
 }
-
-export interface IAuditLogRepository {
-  record(entry: IAuditEntry): Promise<void>
-}

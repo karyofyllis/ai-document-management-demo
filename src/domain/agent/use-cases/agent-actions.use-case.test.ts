@@ -176,7 +176,7 @@ describe("agent actions", () => {
       expect(resolved.status).toBe("done")
       expect(resolved.result?.createdFolderId).toBeDefined()
       expect(await folderNames()).toEqual(["Invoices"])
-      expect(fx.auditLog.entries).toEqual([
+      expect(fx.actionRepo.audits).toEqual([
         expect.objectContaining({
           workspaceId: "ws-1",
           actorId: "alice",
@@ -203,7 +203,25 @@ describe("agent actions", () => {
 
       expect(again.status).toBe("done")
       expect(await folderNames()).toEqual(["Invoices"])
-      expect(fx.auditLog.entries).toHaveLength(1)
+      expect(fx.actionRepo.audits).toHaveLength(1)
+    })
+
+    it("still reports a change that ran when its outcome cannot be saved", async () => {
+      const action = await propose("alice", "create_folder", {
+        name: "Invoices",
+        parentId: null,
+      })
+      fx.actionRepo.failFinish = true
+
+      const resolved = await resolve("alice", action.id, "approve")
+
+      expect(resolved.status).toBe("done")
+      expect(await folderNames()).toEqual(["Invoices"])
+      expect(fx.actionRepo.audits).toHaveLength(0)
+      expect(fx.logger.errors[0]).toMatchObject({
+        message: "agent action outcome and audit entry not saved",
+        context: { actionId: action.id, status: "done" },
+      })
     })
 
     it("gives 404 to another user and to a non-member", async () => {
@@ -256,7 +274,7 @@ describe("agent actions", () => {
       const rejected = await resolve("alice", action.id, "reject")
 
       expect(rejected.status).toBe("rejected")
-      expect(fx.auditLog.entries[0].action).toBe("agent_action.rejected")
+      expect(fx.actionRepo.audits[0].action).toBe("agent_action.rejected")
       await expect(
         resolve("alice", action.id, "approve")
       ).rejects.toMatchObject({

@@ -9,6 +9,7 @@ import {
 } from "@/domain/documents/ports/embedding.gateway"
 import { ILlmUsageRepository } from "@/domain/documents/ports/llm-usage.repository"
 import { inject, injectable } from "@/domain/shared/di"
+import { ILogger } from "@/domain/shared/ports/logger"
 import { TOKENS } from "@/domain/shared/tokens"
 
 const CANDIDATES_PER_SEARCH = 20
@@ -23,7 +24,8 @@ export class SearchSources {
     @inject(TOKENS.RetrieverGateway)
     private readonly retriever: IRetrieverGateway,
     @inject(TOKENS.LlmUsageRepository)
-    private readonly usageRepo: ILlmUsageRepository
+    private readonly usageRepo: ILlmUsageRepository,
+    @inject(TOKENS.Logger) private readonly logger: ILogger
   ) {}
 
   async search(
@@ -64,7 +66,12 @@ export class SearchSources {
           costUsd: usage.costUsd,
           latencyMs: usage.latencyMs,
         })
-        .catch(() => undefined)
+        .catch((error) => {
+          this.logger.warn("embed usage not recorded", {
+            workspaceId: scope.workspaceId,
+            error,
+          })
+        })
     }
 
     try {

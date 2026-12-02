@@ -39,14 +39,17 @@ drizzle/           # Migrations (root)
 - Every repository method that reads tenant data takes `workspaceId`.
 - Dependency injection is **Inversify** with annotations; never `new` a use case, repository or gateway outside tests.
   - Use cases (and `FolderAccess`) and `*.impl.ts` classes are `@injectable()`. Import `inject`/`injectable` from
-    `@/domain/shared/di` (it loads `reflect-metadata` first), never from `inversify` directly. Inversify is the one
-    library the domain may import. Every constructor argument has an explicit
+    `@/domain/shared/di` (it loads `reflect-metadata` first), never from `inversify` directly. Inversify and Zod
+    are the only libraries the domain may import; Zod only for schemas (e.g. agent action arguments and tool
+    inputs in `src/domain/agent`). Every constructor argument has an explicit
     `@inject(...)`: a port → `TOKENS.X` (`src/domain/shared/tokens.ts`), another use case → its class, infra settings →
     `INFRA_TOKENS.X` (`src/infrastructure/tokens.ts`). No `emitDecoratorMetadata` (Vitest's esbuild can't emit it).
   - `src/core/container.ts` holds the one global container (singleton scope, `autobind`, kept on `globalThis`). It binds
     ports to impls and settings from `env`; use cases need no binding.
   - Callers get a use case with `resolve(UseCase).execute(...)`. Tests still build use cases with `new` and fake ports.
 - Errors: throw `AppError(code, status)`. Routes map to HTTP; never leak stack traces.
+- Logging: the domain logs through the `ILogger` port (`TOKENS.Logger`), never `console` or pino. Use it where a
+  failure is deliberately not rethrown (bookkeeping such as usage rows or saving a finished turn).
 
 ## Naming
 

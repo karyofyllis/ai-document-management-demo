@@ -50,6 +50,13 @@
       "when": 1796242180672,
       "tag": "0006_agent_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796243085476,
+      "tag": "0007_agent_actions_superseded",
+      "breakpoints": true
     }
   ]
 }

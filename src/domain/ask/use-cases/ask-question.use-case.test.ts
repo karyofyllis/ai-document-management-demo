@@ -18,7 +18,7 @@ import {
   FakeTokenizer,
 } from "@/domain/documents/testing/fakes"
 import { AppError } from "@/domain/shared/app-error"
-import { FakeRateLimiter } from "@/domain/shared/testing/fakes"
+import { FakeLogger, FakeRateLimiter } from "@/domain/shared/testing/fakes"
 import { makeActor } from "@/domain/workspaces/testing/fakes"
 
 const readAll = async (stream: AsyncIterable<string>) => {
@@ -37,6 +37,7 @@ describe("AskQuestion", () => {
   let embeddings: FakeEmbeddingGateway
   let rateLimiter: FakeRateLimiter
   let actionRepo: FakeAgentActionRepository
+  let logger: FakeLogger
   let useCase: AskQuestion
 
   // Each user gets their own chat unless a test says otherwise
@@ -67,9 +68,10 @@ describe("AskQuestion", () => {
     embeddings = new FakeEmbeddingGateway()
     rateLimiter = new FakeRateLimiter()
     actionRepo = new FakeAgentActionRepository()
+    logger = new FakeLogger()
     useCase = new AskQuestion(
       fixture.allowedDocuments,
-      new SearchSources(embeddings, retriever, usageRepo),
+      new SearchSources(embeddings, retriever, usageRepo, logger),
       chatModel,
       usageRepo,
       conversationRepo,
@@ -77,7 +79,8 @@ describe("AskQuestion", () => {
       new FakeTokenizer(),
       rateLimiter,
       { capacity: 40_000, refillPerSec: 50 },
-      800
+      800,
+      logger
     )
 
     retriever.chunks = [
@@ -257,7 +260,7 @@ describe("AskQuestion", () => {
       ])
     })
 
-    it("expires the earlier attempt's pending cards when the question is retried", async () => {
+    it("expires and hides the earlier attempt's cards when the question is retried", async () => {
       const conversationId = makeConversationId("chat-bob")
       await readAll(
         (await ask("bob", "holiday policy", conversationId)).textStream
@@ -281,6 +284,9 @@ describe("AskQuestion", () => {
       expect(actionRepo.actions.find((a) => a.id === stale.id)?.status).toBe(
         "expired"
       )
+      expect(
+        await actionRepo.listForConversation("ws-1", conversationId)
+      ).toEqual([])
     })
 
     it("returns 404 for another user's conversation and saves nothing", async () => {

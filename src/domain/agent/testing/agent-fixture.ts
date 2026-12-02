@@ -17,7 +17,7 @@ import { MoveDocument } from "@/domain/documents/use-cases/move-document.use-cas
 import { MoveFolder } from "@/domain/documents/use-cases/move-folder.use-case"
 import { RenameDocument } from "@/domain/documents/use-cases/rename-document.use-case"
 import { RenameFolder } from "@/domain/documents/use-cases/rename-folder.use-case"
-import { FakeAuditLog } from "@/domain/shared/testing/fakes"
+import { FakeLogger } from "@/domain/shared/testing/fakes"
 import { makeActor } from "@/domain/workspaces/testing/fakes"
 
 // The ACL fixture plus the agent use cases wired to fakes
@@ -25,7 +25,7 @@ export const makeAgentFixture = async () => {
   const fixture = await makeAclFixture()
   const { allowedDocuments, folderAccess, folderRepo, repo } = fixture
   const actionRepo = new FakeAgentActionRepository()
-  const auditLog = new FakeAuditLog()
+  const logger = new FakeLogger()
   const retriever = new FakeRetriever(repo)
 
   const createFolder = new CreateFolder(
@@ -44,7 +44,7 @@ export const makeAgentFixture = async () => {
   const resolveAction = new ResolveAction(
     allowedDocuments,
     actionRepo,
-    auditLog,
+    logger,
     createFolder,
     new RenameFolder(allowedDocuments, folderAccess, folderRepo),
     new RenameDocument(allowedDocuments, repo),
@@ -55,7 +55,8 @@ export const makeAgentFixture = async () => {
     new SearchSources(
       new FakeEmbeddingGateway(),
       retriever,
-      new FakeLlmUsageRepository()
+      new FakeLlmUsageRepository(),
+      logger
     ),
     listFolders,
     new ListDocuments(allowedDocuments, folderAccess, repo),
@@ -77,7 +78,7 @@ export const makeAgentFixture = async () => {
   return {
     ...fixture,
     actionRepo,
-    auditLog,
+    logger,
     retriever,
     createFolder,
     moveFolder,

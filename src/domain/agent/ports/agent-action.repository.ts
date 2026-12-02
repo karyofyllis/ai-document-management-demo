@@ -4,6 +4,7 @@ import {
   IAgentActionSummary,
   TAgentActionKind,
 } from "@/domain/agent/entities/agent-action.entity"
+import { IAuditEntry } from "@/domain/shared/audit-entry"
 
 export interface ICreateAgentActionInput {
   workspaceId: string
@@ -25,17 +26,25 @@ export interface IAgentActionRepository {
   ): Promise<IAgentAction | null>
   // Atomic pending -> running while not expired; false when someone else got there first
   claim(workspaceId: string, id: string, now: Date): Promise<boolean>
-  // Atomic pending -> rejected
-  reject(workspaceId: string, id: string, now: Date): Promise<boolean>
+  // Atomic pending -> rejected. The audit entry is written in the same transaction
+  reject(
+    workspaceId: string,
+    id: string,
+    now: Date,
+    audit: IAuditEntry
+  ): Promise<boolean>
+  // running -> done / failed, with the audit entry in the same transaction
   finish(
     workspaceId: string,
     id: string,
     status: "done" | "failed",
-    result: IAgentActionResult
+    result: IAgentActionResult,
+    audit: IAuditEntry
   ): Promise<void>
   expire(workspaceId: string, id: string): Promise<void>
-  // A retried turn: its earlier cards must not be approved next to the new ones
-  expirePendingForTurn(workspaceId: string, turnId: string): Promise<void>
+  // A retried turn: pending cards expire and every card of the earlier attempt is hidden
+  supersedeTurn(workspaceId: string, turnId: string): Promise<void>
+  // The current attempt of each turn only
   listForConversation(
     workspaceId: string,
     conversationId: string
