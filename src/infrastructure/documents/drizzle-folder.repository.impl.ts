@@ -7,7 +7,10 @@ import {
   TGrantAccess,
 } from "@/domain/documents/entities/document-access.entity"
 import { TDocumentVisibility } from "@/domain/documents/entities/document.entity"
-import { IFolder } from "@/domain/documents/entities/folder.entity"
+import {
+  FOLDER_MAX_DEPTH,
+  IFolder,
+} from "@/domain/documents/entities/folder.entity"
 import {
   ICreateFolderInput,
   IFolderRepository,
@@ -110,6 +113,33 @@ const pathOf = async (db: TDb | TTx, workspaceId: string, id: string) => {
   return result.rows.map((r) => r.id)
 }
 
+const subtreeHeightOf = async (
+  db: TDb | TTx,
+  workspaceId: string,
+  id: string
+) => {
+  const result = await db.execute<{ height: number }>(sql`
+      with recursive tree as (
+        select ${folders.id} as id, 0 as depth from ${folders}
+        where ${folders.id} = ${id} and ${folders.workspaceId} = ${workspaceId}
+        union all
+        select f.id, tree.depth + 1 from ${folders} f
+        join tree on f.parent_id = tree.id
+        where tree.depth < 50
+      )
+      select coalesce(max(depth), 0)::int as height from tree
+    `)
+
+  return result.rows[0]?.height ?? 0
+}
+
+const tooDeep = () =>
+  new AppError(
+    "BAD_REQUEST",
+    400,
+    `Folders can be ${FOLDER_MAX_DEPTH} levels deep`
+  )
+
 @injectable()
 export class DrizzleFolderRepository implements IFolderRepository {
   constructor(@inject(INFRA_TOKENS.Db) private readonly db: TDb) {}
@@ -176,19 +206,7 @@ export class DrizzleFolderRepository implements IFolderRepository {
   }
 
   async subtreeHeight(workspaceId: string, id: string) {
-    const result = await this.db.execute<{ height: number }>(sql`
-      with recursive tree as (
-        select ${folders.id} as id, 0 as depth from ${folders}
-        where ${folders.id} = ${id} and ${folders.workspaceId} = ${workspaceId}
-        union all
-        select f.id, tree.depth + 1 from ${folders} f
-        join tree on f.parent_id = tree.id
-        where tree.depth < 50
-      )
-      select coalesce(max(depth), 0)::int as height from tree
-    `)
-
-    return result.rows[0]?.height ?? 0
+    return await subtreeHeightOf(this.db, workspaceId, id)
   }
 
   async create(input: ICreateFolderInput) {
@@ -201,6 +219,12 @@ export class DrizzleFolderRepository implements IFolderRepository {
           : null
         if (input.parentId && !parentAcl) {
           throw new AppError("NOT_FOUND", 404, "Folder not found")
+        }
+
+        // Checked again under the lock: a concurrent create or move may have deepened the tree
+        if (input.parentId) {
+          const path = await pathOf(tx, input.workspaceId, input.parentId)
+          if (path.length + 1 > FOLDER_MAX_DEPTH) throw tooDeep()
         }
 
         const [folder] = await tx
@@ -242,15 +266,18 @@ export class DrizzleFolderRepository implements IFolderRepository {
         await lockWorkspace(tx, workspaceId)
 
         // Checked again under the lock: a concurrent move may have changed the tree
-        if (
-          parentId &&
-          (await pathOf(tx, workspaceId, parentId)).includes(id)
-        ) {
-          throw new AppError(
-            "BAD_REQUEST",
-            400,
-            "A folder cannot move into itself"
-          )
+        if (parentId) {
+          const path = await pathOf(tx, workspaceId, parentId)
+          if (path.includes(id)) {
+            throw new AppError(
+              "BAD_REQUEST",
+              400,
+              "A folder cannot move into itself"
+            )
+          }
+
+          const height = await subtreeHeightOf(tx, workspaceId, id)
+          if (path.length + 1 + height > FOLDER_MAX_DEPTH) throw tooDeep()
         }
 
         const [folder] = await tx
