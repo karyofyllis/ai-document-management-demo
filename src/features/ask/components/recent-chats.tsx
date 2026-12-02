@@ -66,13 +66,13 @@ export function RecentChats({ workspaceId }: IRecentChatsProps) {
             ))}
 
           {conversationsQuery.isError && (
-            <p className="px-2 text-xs text-muted-foreground">
+            <p className="px-3 text-xs text-sidebar-foreground/70">
               Could not load your chats.
             </p>
           )}
 
           {conversationsQuery.isSuccess && conversations.length === 0 && (
-            <p className="px-2 text-xs text-muted-foreground">
+            <p className="px-3 text-xs text-sidebar-foreground/70">
               Your questions will show up here.
             </p>
           )}

@@ -8,14 +8,21 @@ description: >-
 
 # UI — DocVault
 
-## Stock shadcn only
+## shadcn only, restyled in place
 - Use **only components from the shadcn registry**. Add them with the CLI:
-  `bunx shadcn@latest add <component>` (e.g. `table`, `dialog`, `form`, `badge`, `sidebar`,
-  `sonner`, `skeleton`, `dropdown-menu`, `progress`, `tabs`, `textarea`, `input`, `select`).
-- **Do not edit files in `src/components/ui/`** and do not build custom primitives. If something is
-  missing, compose existing shadcn components in a feature component, or check the registry
-  (blocks like `sidebar-07`, `login-04`) before writing anything new.
-- Styling via component props/variants and Tailwind utility classes on wrappers only.
+  `bunx shadcn@latest add <component>` (e.g. `table`, `dialog`, `badge`, `sidebar`, `command`,
+  `popover`, `sonner`, `skeleton`, `dropdown-menu`, `toggle-group`).
+- The look is set **once** in `src/components/ui/` (we own that code): pill buttons and inputs,
+  `rounded-xl` cards and menus with soft shadows, small uppercase table headers. Keep each
+  component's API; don't build primitives from outside the registry. If something is missing,
+  compose shadcn components in a feature component.
+- Brand is emerald (tokens in `src/app/globals.css`): solid emerald sidebar, amber folders,
+  file-kind colors via `text-file-*` utilities and `FileIcon`.
+
+## Data
+- Data tables: **TanStack Table v9** (`useTable`, `tableFeatures`) through
+  `src/components/data-table/`. The documents list and grid share one table (same sorting).
+- Client requests: **TanStack Query** hooks in `src/features/*/hooks/`, API wrappers in `apis/`.
 
 ## Where code goes
 - Feature UI in `src/features/{feature}/components/`. Components render view models (`T*`), not entities.
@@ -24,6 +31,8 @@ description: >-
 - Icons: Phosphor (`@phosphor-icons/react`). Toasts: shadcn `sonner`.
 
 ## Layout
-- shadcn sidebar block: Documents, Ask, Audit, Settings. Documents = `table` + status `badge`.
-  Ask = chat panel (`scroll-area`, `textarea`, `button`).
+- Shell: emerald sidebar (All files, Ask, Members, recent chats) + top bar (global search,
+  account menu). Documents: header with sort, list/grid toggle and "New"; list or card grid with
+  thumbnails; details panel on the right (`Sheet` below `lg`); upload tray bottom-right.
+  Files open in the viewer page (`/w/:ws/files/:id`).
 - Always handle loading (`skeleton`), empty and error states. Disable buttons while pending.

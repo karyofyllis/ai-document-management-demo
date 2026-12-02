@@ -71,8 +71,8 @@ export function WorkspaceSidebar({
   return (
     <Sidebar>
       <SidebarHeader className="gap-3 pt-3">
-        <Link href={`/w/${workspaceId}`} className="px-2">
-          <AppLogo />
+        <Link href={`/w/${workspaceId}`} className="px-2 py-1">
+          <AppLogo inverted />
         </Link>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -81,13 +81,13 @@ export function WorkspaceSidebar({
                 render={
                   <SidebarMenuButton
                     size="lg"
-                    className="border bg-background shadow-xs"
+                    className="rounded-xl bg-white/10 ring-1 ring-white/15 hover:bg-white/15 data-popup-open:bg-white/15"
                   />
                 }
               >
                 <div className="flex min-w-0 flex-1 flex-col text-left">
                   <span className="truncate font-medium">{current?.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">
+                  <span className="truncate text-xs text-sidebar-foreground/70">
                     {current?.roleLabel}
                   </span>
                 </div>

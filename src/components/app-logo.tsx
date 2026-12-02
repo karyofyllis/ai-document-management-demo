@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 
 export interface IAppLogoProps {
   className?: string
-  // White text and a white mark, for the blue brand panel
+  // White text and mark, for brand-colored surfaces
   inverted?: boolean
 }
 
