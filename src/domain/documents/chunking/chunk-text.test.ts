@@ -60,6 +60,17 @@ describe("chunkText", () => {
     expect(chunks.map((c) => c.content).join(" ")).toContain("x24.")
   })
 
+  it("splits text without spaces by characters", () => {
+    // One token per character, like CJK text
+    const characterTokenizer = { count: (text: string) => text.trim().length }
+    const text = "文".repeat(25)
+    const chunks = chunkText([{ page: 1, text }], characterTokenizer, options)
+
+    expect(chunks.length).toBeGreaterThan(1)
+    expect(chunks.every((c) => c.tokenCount <= options.maxTokens)).toBe(true)
+    expect(chunks.map((c) => c.content).join("")).toContain("文".repeat(10))
+  })
+
   it("splits on Greek sentence marks", () => {
     const text = "Πού είναι; Εδώ είναι· τέλος."
     const chunks = chunkText([{ page: 1, text }], tokenizer, {

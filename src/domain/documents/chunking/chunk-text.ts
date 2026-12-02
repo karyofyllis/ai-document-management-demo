@@ -34,6 +34,33 @@ export const normalizeText = (text: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim()
 
+// No spaces to split on (Chinese, Japanese, OCR runs, base64): cut by characters
+const splitByCharacters = (
+  word: string,
+  maxTokens: number,
+  tokenizer: ITokenizer
+) => {
+  const characters = Array.from(word)
+  const tokensPerCharacter = tokenizer.count(word) / characters.length
+  const pieces: string[] = []
+  let start = 0
+
+  while (start < characters.length) {
+    let size = Math.max(1, Math.floor(maxTokens / tokensPerCharacter))
+    let piece = characters.slice(start, start + size).join("")
+
+    while (size > 1 && tokenizer.count(piece) > maxTokens) {
+      size = Math.max(1, Math.floor(size * 0.9))
+      piece = characters.slice(start, start + size).join("")
+    }
+
+    pieces.push(piece)
+    start += size
+  }
+
+  return pieces
+}
+
 const splitByWords = (
   text: string,
   maxTokens: number,
@@ -43,20 +70,28 @@ const splitByWords = (
   let current: string[] = []
   let currentTokens = 0
 
+  const flush = () => {
+    if (current.length > 0) pieces.push(current.join(" "))
+    current = []
+    currentTokens = 0
+  }
+
   for (const word of text.split(" ")) {
     const wordTokens = tokenizer.count(` ${word}`)
 
-    if (current.length > 0 && currentTokens + wordTokens > maxTokens) {
-      pieces.push(current.join(" "))
-      current = []
-      currentTokens = 0
+    if (wordTokens > maxTokens) {
+      flush()
+      pieces.push(...splitByCharacters(word, maxTokens, tokenizer))
+      continue
     }
+
+    if (currentTokens + wordTokens > maxTokens) flush()
 
     current.push(word)
     currentTokens += wordTokens
   }
 
-  if (current.length > 0) pieces.push(current.join(" "))
+  flush()
 
   return pieces
 }
