@@ -172,3 +172,20 @@ export type TItemActions = {
 export type TBrowserItem =
   | { kind: "folder"; folder: TFolderItem }
   | { kind: "document"; document: TDocumentRow }
+
+// A file or folder in search results, with where it lives
+export type TSearchResult = {
+  kind: TShareKind
+  id: string
+  name: string
+  href: string
+  fileKind: TFileKind | "folder"
+  thumbnailUrl: string | null
+  // "All files / Contracts"
+  locationLabel: string
+  // "2 Dec 2026 by Maria P." for files, "Folder" for folders
+  metaLabel: string
+  uploadedAt: number | null
+  sizeBytes: number | null
+  sizeLabel: string | null
+}

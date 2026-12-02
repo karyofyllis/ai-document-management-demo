@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   exists,
+  ilike,
   inArray,
   isNull,
   lt,
@@ -36,6 +37,7 @@ import {
 } from "@/domain/documents/ports/document.repository"
 import { AppError } from "@/domain/shared/app-error"
 import { isUuid } from "@/domain/shared/ids"
+import { containsPattern } from "@/infrastructure/documents/like-pattern"
 import { TDb } from "@/infrastructure/db/client"
 import {
   folderAclOf,
@@ -422,6 +424,23 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
         }),
       })
       .where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, id)))
+  }
+
+  async searchReadable(scope: IReaderScope, term: string, limit: number) {
+    if (!term) return []
+
+    return await this.db
+      .select({
+        ...documentColumns,
+        canManage: canManageSelect(scope),
+        uploadedByName: uploadedByNameSelect,
+      })
+      .from(documents)
+      .where(
+        and(readableWhere(scope), ilike(documents.title, containsPattern(term)))
+      )
+      .orderBy(desc(documents.createdAt))
+      .limit(limit)
   }
 
   async setThumbnail(workspaceId: string, id: string, key: string) {

@@ -24,6 +24,7 @@ import { UpdateFolderSharing } from "@/domain/documents/use-cases/update-folder-
 import { ListDocuments } from "@/domain/documents/use-cases/list-documents.use-case"
 import { ProcessDocument } from "@/domain/documents/use-cases/process-document.use-case"
 import { ReconcileDocuments } from "@/domain/documents/use-cases/reconcile-documents.use-case"
+import { SearchItems } from "@/domain/documents/use-cases/search-items.use-case"
 import { RequestUpload } from "@/domain/documents/use-cases/request-upload.use-case"
 import { UpdateDocumentSharing } from "@/domain/documents/use-cases/update-document-sharing.use-case"
 import { AcceptInvitation } from "@/domain/workspaces/use-cases/accept-invitation.use-case"
@@ -122,6 +123,7 @@ export const container = {
     documentRepo
   ),
   getDownloadUrl: new GetDownloadUrl(allowedDocuments, documentRepo, storage),
+  searchItems: new SearchItems(allowedDocuments, folderAccess, documentRepo),
   getThumbnail: new GetThumbnail(allowedDocuments, documentRepo, storage),
   generateThumbnail,
   backfillThumbnails: new BackfillThumbnails(

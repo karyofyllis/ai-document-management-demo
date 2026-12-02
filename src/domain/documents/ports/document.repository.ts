@@ -71,6 +71,12 @@ export interface IDocumentRepository {
     scope: IReaderScope,
     id: string
   ): Promise<IReadableDocument | null>
+  // Readable documents whose title contains the (lowercased) term
+  searchReadable(
+    scope: IReaderScope,
+    term: string,
+    limit: number
+  ): Promise<IReadableDocument[]>
   setThumbnail(workspaceId: string, id: string, key: string): Promise<void>
   // Any workspace: documents of these types without a thumbnail, oldest first
   listMissingThumbnails(

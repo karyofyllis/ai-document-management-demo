@@ -167,6 +167,16 @@ export class FakeDocumentRepository implements IDocumentRepository {
     return this.toReadable(scope, document)
   }
 
+  async searchReadable(scope: IReaderScope, term: string, limit: number) {
+    if (!term) return []
+
+    const readable = await this.listReadable(scope)
+
+    return readable
+      .filter((d) => d.title.toLocaleLowerCase().includes(term))
+      .slice(0, limit)
+  }
+
   async setThumbnail(workspaceId: string, id: string, key: string) {
     this.update(workspaceId, id, { thumbnailKey: key })
   }
