@@ -160,8 +160,8 @@ export type TItemActions = {
   // Members and above; viewers stay read-only
   canMove: boolean
   downloadingId: string | null
-  // Opens the file viewer
-  onOpenDocument: (documentId: string) => void
+  // Opens the file viewer; left out inside the viewer itself
+  onOpenDocument?: (documentId: string) => void
   onDownload: (documentId: string) => void
   onShare: (target: TShareTarget) => void
   onMove: (item: TMoveItem) => void

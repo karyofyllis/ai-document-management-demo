@@ -9,6 +9,7 @@ import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use
 import { GetDocumentSharing } from "@/domain/documents/use-cases/get-document-sharing.use-case"
 import { BackfillThumbnails } from "@/domain/documents/use-cases/backfill-thumbnails.use-case"
 import { GenerateThumbnail } from "@/domain/documents/use-cases/generate-thumbnail.use-case"
+import { GetDocument } from "@/domain/documents/use-cases/get-document.use-case"
 import { GetDownloadUrl } from "@/domain/documents/use-cases/get-download-url.use-case"
 import { GetThumbnail } from "@/domain/documents/use-cases/get-thumbnail.use-case"
 import { CreateFolder } from "@/domain/documents/use-cases/create-folder.use-case"
@@ -122,6 +123,7 @@ export const container = {
     folderAccess,
     documentRepo
   ),
+  getDocument: new GetDocument(allowedDocuments, documentRepo),
   getDownloadUrl: new GetDownloadUrl(allowedDocuments, documentRepo, storage),
   searchItems: new SearchItems(allowedDocuments, folderAccess, documentRepo),
   getThumbnail: new GetThumbnail(allowedDocuments, documentRepo, storage),

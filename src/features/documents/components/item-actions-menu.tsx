@@ -130,10 +130,12 @@ function DocumentItems({
 
   return (
     <>
-      <DropdownMenuItem onClick={() => actions.onOpenDocument(document.id)}>
-        <EyeIcon />
-        Preview
-      </DropdownMenuItem>
+      {actions.onOpenDocument && (
+        <DropdownMenuItem onClick={() => actions.onOpenDocument?.(document.id)}>
+          <EyeIcon />
+          Preview
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         disabled={actions.downloadingId === document.id}
         onClick={() => actions.onDownload(document.id)}

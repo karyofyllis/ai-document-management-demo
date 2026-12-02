@@ -28,11 +28,18 @@ import { FolderPresenter } from "@/features/documents/lib/folder.presenter"
 export interface IDetailsPanelProps {
   item: TBrowserItem
   actions: TItemActions
+  // The viewer already shows the file
+  showPreview?: boolean
   onClose: () => void
 }
 
 // The right panel for the selected file or folder
-export function DetailsPanel({ item, actions, onClose }: IDetailsPanelProps) {
+export function DetailsPanel({
+  item,
+  actions,
+  showPreview = true,
+  onClose,
+}: IDetailsPanelProps) {
   return (
     <div className="flex flex-col gap-5 p-5">
       <div className="flex items-start gap-2">
@@ -54,7 +61,11 @@ export function DetailsPanel({ item, actions, onClose }: IDetailsPanelProps) {
         <FolderDetails folder={item.folder} actions={actions} />
       )}
       {item.kind === "document" && (
-        <DocumentDetails document={item.document} actions={actions} />
+        <DocumentDetails
+          document={item.document}
+          actions={actions}
+          showPreview={showPreview}
+        />
       )}
     </div>
   )
@@ -134,25 +145,34 @@ function FolderDetails({
 function DocumentDetails({
   document,
   actions,
+  showPreview,
 }: {
   document: TDocumentRow
   actions: TItemActions
+  showPreview: boolean
 }) {
   const canMove = document.canShare && actions.canMove
 
   return (
     <>
-      <Preview
-        item={{ kind: "document", document }}
-        name={document.title}
-        subtitle={`${document.typeLabel} · ${document.sizeLabel}`}
-      />
+      {showPreview && (
+        <Preview
+          item={{ kind: "document", document }}
+          name={document.title}
+          subtitle={`${document.typeLabel} · ${document.sizeLabel}`}
+        />
+      )}
 
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => actions.onOpenDocument(document.id)}>
-          <EyeIcon />
-          Preview
-        </Button>
+        {actions.onOpenDocument && (
+          <Button
+            size="sm"
+            onClick={() => actions.onOpenDocument?.(document.id)}
+          >
+            <EyeIcon />
+            Preview
+          </Button>
+        )}
         <Button
           variant="outline"
           size="sm"
