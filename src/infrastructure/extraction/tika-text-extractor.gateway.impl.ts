@@ -39,6 +39,8 @@ export class TikaTextExtractorGateway implements ITextExtractorGateway {
     }
 
     if (!response.ok) {
+      // Release the connection instead of holding it until GC
+      await response.body?.cancel()
       throw new AppError(
         "INTERNAL",
         502,
