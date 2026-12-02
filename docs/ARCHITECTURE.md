@@ -49,7 +49,8 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
 
 - Better Auth tables: `user`, `session`, `account`, `organization` (= workspace), `member` (role).
 - `documents`: id, workspace_id, uploaded_by, title, mime_type, size_bytes, sha256, r2_key,
-  visibility (`workspace` | `restricted`), status, attempts, error, page_count, created_at, updated_at.
+  visibility (`workspace` | `restricted`), status, attempts, error, page_count, thumbnail_key,
+  created_at, updated_at.
   Unique `(workspace_id, sha256)`. Index `(workspace_id, status, updated_at)`.
 - `document_permissions`: document_id, subject_type (`user` | `role`), subject_id, access (`read` | `manage`).
 - `upload_requests`: user_id, idempotency_key, document_id, created_at. Unique `(user_id, idempotency_key)`.
@@ -119,6 +120,23 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
   `uploaded/extracting/embedding` not updated for > 15 min → `requeueProcessing` (removes a finished
   job with the same id first, so the dedupe does not swallow it; leaves waiting/active jobs alone).
   `uploaded` rows are re-enqueued only if the object exists in R2 with the right size.
+
+### Thumbnails
+- `GenerateThumbnail` runs first in each processing job, best effort (a failure is logged, the job
+  goes on): page 1 of a PDF (`pdfjs-dist` legacy build on `@napi-rs/canvas`) or the image, 480px
+  wide WebP (max 960px tall), stored at the fixed key `thumbnails/<workspace>/<document>.webp`, so
+  a re-run overwrites. DOCX and TIFF keep their file-type icon. Both libraries load lazily and are
+  `serverExternalPackages`, so the web server never loads the native canvas.
+- `bun run thumbnails:backfill` (`BackfillThumbnails`) fills in older documents; safe to re-run.
+- Served by `GET /api/workspaces/:ws/documents/:id/thumbnail` (`GetThumbnail`: `findReadable`, 404
+  otherwise), same-origin, `Cache-Control: private, max-age=86400`, ETag = id + `updated_at`; a
+  matching `If-None-Match` returns 304 without reading R2. The row's URL carries `?v=updated_at`.
+
+### Search (names)
+- `SearchItems` (viewer+): readable documents whose title contains the term (`ILIKE` with `%`, `_`,
+  `\` escaped, inside `readableWhere(scope)`, newest first, 20) plus visible folders by name (8).
+  Results carry their folder path. `GET /api/workspaces/:ws/search?q=` (1–100 chars).
+- Content search stays in Ask; the top bar search is names only.
 
 ### Ask (RAG)
 `POST /api/workspaces/:ws/ask {conversationId, messageId, question}` → `AskQuestion`
