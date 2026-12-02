@@ -212,6 +212,26 @@ describe("RequestUpload", () => {
     expect(second.upload).not.toBeNull()
   })
 
+  it("does not let another reader write a stalled upload", async () => {
+    const first = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
+
+    const attempt = useCase.execute({
+      actor: makeActor("other"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-2",
+    })
+
+    await expect(attempt).rejects.toMatchObject({ status: 409 })
+    expect(storage.uploadUrls).toHaveLength(1)
+    expect(storage.uploadUrls[0].key).toBe(first.document.r2Key)
+  })
+
   it("keeps the same file separate per workspace", async () => {
     const first = await useCase.execute({
       actor: makeActor("member"),

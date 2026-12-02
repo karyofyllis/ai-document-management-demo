@@ -89,7 +89,7 @@ export class RequestUpload {
       const document = await this.repo.findReadable(scope, replay.documentId)
       if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")
 
-      return await this.withUploadUrl(document, true)
+      return await this.withUploadUrl(actor, document, document.canManage)
     }
 
     await this.folderAccess.requireAddable(scope, request.folderId)
@@ -108,7 +108,7 @@ export class RequestUpload {
 
       await this.repo.recordUploadRequest(actor.id, idempotencyKey, existing.id)
 
-      return await this.withUploadUrl(existing, true)
+      return await this.withUploadUrl(actor, readable, readable.canManage)
     }
 
     const id = crypto.randomUUID()
@@ -127,27 +127,50 @@ export class RequestUpload {
     await this.repo.recordUploadRequest(actor.id, idempotencyKey, document.id)
 
     // A concurrent request with the same file may have won the insert
-    return await this.withUploadUrl(document, document.id !== id)
-  }
-
-  private async withUploadUrl(
-    document: IDocument,
-    deduplicated: boolean
-  ): Promise<IRequestUploadResult> {
-    // An earlier upload may never have finished: hand out a fresh URL then
-    const stored = deduplicated ? await this.storage.head(document.r2Key) : null
-    const upload = stored
-      ? null
-      : await this.storage.createUploadUrl({
+    if (document.id === id) {
+      return {
+        document,
+        upload: await this.storage.createUploadUrl({
           key: document.r2Key,
           contentType: document.mimeType,
           sizeBytes: document.sizeBytes,
-        })
+        }),
+        deduplicated: false,
+      }
+    }
+
+    return await this.withUploadUrl(actor, document, false)
+  }
+
+  // Deduplicated: the bytes may already be stored
+  private async withUploadUrl(
+    actor: IActor,
+    document: IDocument,
+    canManage: boolean
+  ): Promise<IRequestUploadResult> {
+    const stored = await this.storage.head(document.r2Key)
+    if (stored) return { document, upload: null, deduplicated: true }
+
+    // An earlier upload never finished. Only its uploader (or a manager) may
+    // write the bytes, or a reader could replace someone else's document
+    if (document.uploadedBy !== actor.id && !canManage) {
+      throw new AppError(
+        "CONFLICT",
+        409,
+        "This file is still being uploaded by someone else. Try again later"
+      )
+    }
+
+    const upload = await this.storage.createUploadUrl({
+      key: document.r2Key,
+      contentType: document.mimeType,
+      sizeBytes: document.sizeBytes,
+    })
 
     return {
       document,
       upload,
-      deduplicated,
+      deduplicated: true,
     }
   }
 }
