@@ -1,14 +1,13 @@
 "use client"
 
 import {
-  CaretDownIcon,
-  CaretUpIcon,
   LockSimpleIcon,
   ShareNetworkIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react"
 import { SortingState } from "@tanstack/react-table"
 import Link from "next/link"
+import { SortHeaderButton } from "@/shared/components/data-table/data-table"
 import { Button } from "@/shared/components/ui/button"
 import {
   Table,
@@ -27,6 +26,11 @@ import {
   TShareTarget,
 } from "@/ui/documents/data/types"
 import { TBrowserRow, TSortColumn } from "@/ui/documents/hooks/use-sorted-items"
+import {
+  handleItemKeyDown,
+  isRowSelected,
+  toSelected,
+} from "@/ui/documents/lib/browser-row"
 import { cn } from "@/shared/lib/utils"
 
 // Quick actions show on hover or focus; always on touch screens
@@ -57,25 +61,9 @@ export function DocumentsTable({
     onOpen(row)
   }
 
-  const handleRowKeyDown = (
-    e: React.KeyboardEvent<HTMLTableRowElement>,
-    row: TBrowserRow
-  ) => {
-    if (e.target !== e.currentTarget) return
-
-    if (e.key === "Enter") {
-      onOpen(row)
-      return
-    }
-
-    if (e.key === " ") {
-      e.preventDefault()
-      onSelect(toSelected(row))
-    }
-  }
-
+  // A grid, so rows can carry aria-selected; cells may hold their own controls
   return (
-    <Table>
+    <Table role="grid" aria-label="Files">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead
@@ -120,19 +108,18 @@ export function DocumentsTable({
       <TableBody>
         {rows.map((row) => {
           const { item } = row
-          const isSelected =
-            selected?.kind === item.kind &&
-            `${item.kind}:${selected.id}` === row.id
+          const isSelected = isRowSelected(row, selected)
 
           return (
             <TableRow
               key={row.id}
               tabIndex={0}
+              aria-selected={isSelected}
               data-state={isSelected ? "selected" : undefined}
               className="group/row h-14 cursor-default outline-none focus-visible:bg-muted/60"
               onClick={() => onSelect(toSelected(row))}
               onDoubleClick={() => onOpen(row)}
-              onKeyDown={(e) => handleRowKeyDown(e, row)}
+              onKeyDown={(e) => handleItemKeyDown(e, row, onOpen, onSelect)}
             >
               <TableCell className="max-w-0 pl-2">
                 <div className="flex items-center gap-3">
@@ -231,11 +218,6 @@ const ariaSortOf = (sorting: SortingState, column: TSortColumn) => {
   return current.desc ? "descending" : "ascending"
 }
 
-const toSelected = (row: TBrowserRow): TSelectedItem =>
-  row.item.kind === "folder"
-    ? { kind: "folder", id: row.item.folder.id }
-    : { kind: "document", id: row.item.document.id }
-
 const canShare = (row: TBrowserRow) =>
   row.item.kind === "folder"
     ? row.item.folder.canManage
@@ -269,18 +251,11 @@ function SortButton({
   }
 
   return (
-    <button
-      type="button"
-      className={cn(
-        "inline-flex items-center gap-1 rounded uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        isActive && "text-foreground"
-      )}
+    <SortHeaderButton
+      label={label}
+      direction={isActive ? (current.desc ? "desc" : "asc") : false}
       onClick={handleClick}
-    >
-      {label}
-      {isActive && !current.desc && <CaretUpIcon className="size-3.5" />}
-      {isActive && current.desc && <CaretDownIcon className="size-3.5" />}
-    </button>
+    />
   )
 }
 

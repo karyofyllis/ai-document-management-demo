@@ -1,7 +1,9 @@
 import { ITestUser } from "../support/commands"
 import { makeUser } from "../support/users"
 
-const tile = (name: string) => cy.get(`[role="button"][aria-label="${name}"]`)
+// The tile, found by its select button
+const tile = (name: string) =>
+  cy.get(`[data-slot="tile"]:has(> button[aria-label="${name}"])`)
 
 const openActions = (name: string) =>
   cy.get(`button[aria-label="Actions for ${name}"]`).click()

@@ -143,23 +143,42 @@ export interface ISortHeaderProps<TData extends RowData> {
   label: string
 }
 
+export interface ISortHeaderButtonProps {
+  label: string
+  direction: "asc" | "desc" | false
+  onClick?: (e: React.MouseEvent) => void
+}
+
+// The sort button alone, for tables that sort outside TanStack Table
+export function SortHeaderButton({
+  label,
+  direction,
+  onClick,
+}: ISortHeaderButtonProps) {
+  return (
+    <button
+      type="button"
+      className="-mx-1 inline-flex items-center gap-1 rounded px-1 uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      onClick={onClick}
+    >
+      {label}
+      {direction === "asc" && <CaretUpIcon className="size-3.5" />}
+      {direction === "desc" && <CaretDownIcon className="size-3.5" />}
+      {!direction && <CaretUpDownIcon className="size-3.5 opacity-50" />}
+    </button>
+  )
+}
+
 // A clickable header with the sort direction
 export function SortHeader<TData extends RowData>({
   header,
   label,
 }: ISortHeaderProps<TData>) {
-  const sorted = header.column.getIsSorted()
-
   return (
-    <button
-      type="button"
-      className="-mx-1 inline-flex items-center gap-1 rounded px-1 uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    <SortHeaderButton
+      label={label}
+      direction={header.column.getIsSorted()}
       onClick={header.column.getToggleSortingHandler()}
-    >
-      {label}
-      {sorted === "asc" && <CaretUpIcon className="size-3.5" />}
-      {sorted === "desc" && <CaretDownIcon className="size-3.5" />}
-      {!sorted && <CaretUpDownIcon className="size-3.5 opacity-50" />}
-    </button>
+    />
   )
 }

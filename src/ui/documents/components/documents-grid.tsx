@@ -6,6 +6,11 @@ import { ItemPreview } from "@/ui/documents/components/item-preview"
 import { StatusBadge } from "@/ui/documents/components/status-badge"
 import { TItemActions, TSelectedItem } from "@/ui/documents/data/types"
 import { TBrowserRow } from "@/ui/documents/hooks/use-sorted-items"
+import {
+  handleItemKeyDown,
+  isRowSelected,
+  toSelected,
+} from "@/ui/documents/lib/browser-row"
 import { TTileSize } from "@/ui/documents/hooks/use-view-mode"
 import { cn } from "@/shared/lib/utils"
 
@@ -38,9 +43,7 @@ export function DocumentsGrid({
         <li key={row.id}>
           <Tile
             row={row}
-            isSelected={
-              !!selected && `${selected.kind}:${selected.id}` === row.id
-            }
+            isSelected={isRowSelected(row, selected)}
             actions={actions}
             onSelect={onSelect}
             onOpen={onOpen}
@@ -61,10 +64,6 @@ interface ITileProps {
 
 function Tile({ row, isSelected, actions, onSelect, onOpen }: ITileProps) {
   const { item } = row
-  const selectedItem: TSelectedItem =
-    item.kind === "folder"
-      ? { kind: "folder", id: item.folder.id }
-      : { kind: "document", id: item.document.id }
   const isRestricted =
     item.kind === "folder"
       ? item.folder.isRestricted
@@ -72,35 +71,30 @@ function Tile({ row, isSelected, actions, onSelect, onOpen }: ITileProps) {
   const meta =
     item.kind === "folder" ? item.folder.metaLabel : item.document.metaLabel
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return
-
-    if (e.key === "Enter") {
-      onOpen(row)
-      return
-    }
-
-    if (e.key === " ") {
-      e.preventDefault()
-      onSelect(selectedItem)
-    }
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    handleItemKeyDown(e, row, onOpen, onSelect)
   }
 
+  // The select button covers the tile and sits beside the actions menu, not
+  // around it: a button inside a button is lost to screen readers
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={isSelected}
-      aria-label={row.name}
+      data-slot="tile"
       className={cn(
-        "group/tile relative flex cursor-default flex-col gap-3 rounded-2xl p-2 transition-all outline-none hover:bg-card hover:shadow-lg hover:shadow-black/5 focus-visible:ring-2 focus-visible:ring-ring",
+        "group/tile relative flex cursor-default flex-col gap-3 rounded-2xl p-2 transition-all hover:bg-card hover:shadow-lg hover:shadow-black/5",
         isSelected && "bg-accent hover:bg-accent"
       )}
-      onClick={() => onSelect(selectedItem)}
-      onDoubleClick={() => onOpen(row)}
-      onKeyDown={handleKeyDown}
     >
-      <div className="relative">
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        aria-label={row.name}
+        className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => onSelect(toSelected(row))}
+        onDoubleClick={() => onOpen(row)}
+        onKeyDown={handleKeyDown}
+      />
+      <div className="pointer-events-none relative">
         <ItemPreview
           item={item}
           variant="tile"
@@ -113,13 +107,13 @@ function Tile({ row, isSelected, actions, onSelect, onOpen }: ITileProps) {
           <ItemActionsMenu
             item={item}
             actions={actions}
-            className="bg-background/90 opacity-0 shadow-sm backdrop-blur transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 pointer-coarse:opacity-100"
+            className="pointer-events-auto bg-background/90 opacity-0 shadow-sm backdrop-blur transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 pointer-coarse:opacity-100"
           />
           {item.kind === "document" && <StatusBadge document={item.document} />}
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col items-center gap-0.5 px-1 text-center">
+      <div className="pointer-events-none flex min-w-0 flex-col items-center gap-0.5 px-1 text-center">
         <span className="flex max-w-full items-center gap-1 text-sm font-medium">
           {isRestricted && (
             <LockSimpleIcon
