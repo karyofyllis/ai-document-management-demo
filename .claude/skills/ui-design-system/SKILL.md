@@ -35,7 +35,7 @@ description: >-
 - Icons: Phosphor (`@phosphor-icons/react`). Toasts: shadcn `sonner`.
 
 ## Layout
-- Shell: emerald sidebar (All files, Ask, Members, recent chats) + top bar (global search,
+- Shell: emerald sidebar (All files, Ask, Members, Usage for admins, recent chats) + top bar (global search,
   account menu). Documents: header with sort, list/grid toggle and "New"; list or card grid with
   thumbnails; details panel on the right (`Sheet` below `lg`); upload tray bottom-right.
   Files open in the viewer page (`/w/:ws/files/:id`).
