@@ -15,6 +15,7 @@ import {
   documentPermissions,
   documents,
   uploadRequests,
+  user,
 } from "@/db/schema"
 import {
   IDocumentGrant,
@@ -60,6 +61,10 @@ const documentColumns = {
   createdAt: documents.createdAt,
   updatedAt: documents.updatedAt,
 }
+
+const uploadedByNameSelect = sql<
+  string | null
+>`(select ${user.name} from ${user} where ${user.id} = ${documents.uploadedBy})`
 
 // A grant on this document row that applies to the reader
 const matchingGrant = (scope: IReaderScope, access?: TGrantAccess) =>
@@ -230,7 +235,11 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
 
   async listReadable(scope: IReaderScope): Promise<IReadableDocument[]> {
     return await this.db
-      .select({ ...documentColumns, canManage: canManageSelect(scope) })
+      .select({
+        ...documentColumns,
+        canManage: canManageSelect(scope),
+        uploadedByName: uploadedByNameSelect,
+      })
       .from(documents)
       .where(readableWhere(scope))
       .orderBy(desc(documents.createdAt))
@@ -241,7 +250,11 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
     folderId: string | null
   ): Promise<IReadableDocument[]> {
     return await this.db
-      .select({ ...documentColumns, canManage: canManageSelect(scope) })
+      .select({
+        ...documentColumns,
+        canManage: canManageSelect(scope),
+        uploadedByName: uploadedByNameSelect,
+      })
       .from(documents)
       .where(and(readableWhere(scope), inFolderWhere(folderId)))
       .orderBy(desc(documents.createdAt))
@@ -252,7 +265,11 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
     id: string
   ): Promise<IReadableDocument | null> {
     const [row] = await this.db
-      .select({ ...documentColumns, canManage: canManageSelect(scope) })
+      .select({
+        ...documentColumns,
+        canManage: canManageSelect(scope),
+        uploadedByName: uploadedByNameSelect,
+      })
       .from(documents)
       .where(and(readableWhere(scope), eq(documents.id, id)))
       .limit(1)

@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
-import { authClient } from "@/core/auth-client"
+import { useSignUpMutation } from "@/features/auth/hooks/use-auth-mutations"
 import {
   SignUpSchema,
   TSignUpFormValues,
@@ -12,6 +12,7 @@ import {
 export const useSignUpForm = (next: string) => {
   const router = useRouter()
   const [isRedirecting, startRedirect] = useTransition()
+  const signUpMutation = useSignUpMutation()
 
   const form = useForm<TSignUpFormValues>({
     resolver: zodResolver(SignUpSchema),
@@ -22,19 +23,19 @@ export const useSignUpForm = (next: string) => {
     },
   })
 
-  const inProgress = form.formState.isSubmitting || isRedirecting
+  const inProgress = signUpMutation.isPending || isRedirecting
 
-  const handleSubmit = async (data: TSignUpFormValues) => {
-    const { error } = await authClient.signUp.email(data)
-
-    if (error) {
-      toast.error(error.message ?? "Could not create the account")
-      return
-    }
-
-    startRedirect(() => {
-      router.push(next)
-      router.refresh()
+  const handleSubmit = (data: TSignUpFormValues) => {
+    signUpMutation.mutate(data, {
+      onSuccess: () => {
+        startRedirect(() => {
+          router.push(next)
+          router.refresh()
+        })
+      },
+      onError: (error) => {
+        toast.error(error.message)
+      },
     })
   }
 

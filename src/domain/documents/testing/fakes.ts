@@ -57,6 +57,8 @@ export class FakeDocumentRepository implements IDocumentRepository {
   attempts = new Map<string, number>()
   statusHistory: string[] = []
   grants = new Map<string, IDocumentGrant[]>()
+  // userId -> display name, like the user table
+  userNames = new Map<string, string>()
 
   private update(workspaceId: string, id: string, patch: Partial<IDocument>) {
     const document = this.documents.find(
@@ -140,6 +142,7 @@ export class FakeDocumentRepository implements IDocumentRepository {
     return {
       ...document,
       canManage: canManageDocument(scope, document, grants),
+      uploadedByName: this.userNames.get(document.uploadedBy) ?? null,
     }
   }
 

@@ -15,8 +15,11 @@ export type TMemberRow = {
   email: string
   initials: string
   role: TWorkspaceRole
+  // Owner first when sorting by role
+  roleRank: number
   roleLabel: string
   roleVariant: TRoleBadgeVariant
+  joinedAt: number
   joinedLabel: string
   isMe: boolean
 }

@@ -3,6 +3,7 @@ import {
   IMember,
   INVITABLE_ROLES,
   TWorkspaceRole,
+  WORKSPACE_ROLES,
 } from "@/domain/workspaces/entities/member.entity"
 import { IMyWorkspace } from "@/domain/workspaces/entities/workspace.entity"
 import {
@@ -60,8 +61,10 @@ export const WorkspacePresenter = {
     email: member.email,
     initials: initials(member.name),
     role: member.role,
+    roleRank: WORKSPACE_ROLES.indexOf(member.role),
     roleLabel: ROLE_LABELS[member.role],
     roleVariant: ROLE_VARIANTS[member.role],
+    joinedAt: member.createdAt.getTime(),
     joinedLabel: dateFormat.format(member.createdAt),
     isMe: member.userId === meId,
   }),

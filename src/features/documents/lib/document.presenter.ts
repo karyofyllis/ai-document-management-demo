@@ -81,6 +81,16 @@ const shortDateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
 })
 
+// "Maria Papadopoulou" -> "Maria P."
+const shortName = (name: string | null) => {
+  if (!name) return "a former member"
+
+  const [first, ...rest] = name.trim().split(/\s+/)
+  const last = rest.at(-1)
+
+  return last ? `${first} ${last[0]}.` : first
+}
+
 const formatSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
@@ -95,7 +105,9 @@ export const DocumentPresenter = {
     id: document.id,
     title: document.title,
     fileKind: fileKindOf(document.mimeType),
+    thumbnailUrl: null,
     typeLabel: TYPE_LABELS[document.mimeType] ?? "File",
+    sizeBytes: document.sizeBytes,
     sizeLabel: formatSize(document.sizeBytes),
     pagesLabel:
       document.pageCount === null
@@ -106,8 +118,11 @@ export const DocumentPresenter = {
     statusVariant: STATUS_VARIANTS[document.status],
     isProcessing: IN_PROGRESS_STATUSES.includes(document.status),
     errorMessage: document.status === "failed" ? document.error : null,
+    uploadedAt: document.createdAt.getTime(),
     uploadedLabel: dateFormat.format(document.createdAt),
     uploadedShortLabel: shortDateFormat.format(document.createdAt),
+    metaLabel: `${shortDateFormat.format(document.createdAt)} by ${shortName(document.uploadedByName)}`,
+    uploadedByLabel: document.uploadedByName ?? "Former member",
     sharingLabel:
       document.visibility === "restricted" ? "Restricted" : "Workspace",
     sharingSourceLabel:

@@ -27,6 +27,7 @@ const toItem = (folder: IVisibleFolder): TFolderItem => ({
       : folder.inheritsAcl
         ? "Uses folder sharing"
         : "Custom sharing",
+  metaLabel: folder.canRead ? "Folder" : "Shared items only",
   canRead: folder.canRead,
   canManage: folder.canManage,
   canAdd: folder.canAdd,

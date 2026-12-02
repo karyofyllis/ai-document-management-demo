@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
-import { authClient } from "@/core/auth-client"
+import { useSignInMutation } from "@/features/auth/hooks/use-auth-mutations"
 import {
   SignInSchema,
   TSignInFormValues,
@@ -12,6 +12,7 @@ import {
 export const useSignInForm = (next: string) => {
   const router = useRouter()
   const [isRedirecting, startRedirect] = useTransition()
+  const signInMutation = useSignInMutation()
 
   const form = useForm<TSignInFormValues>({
     resolver: zodResolver(SignInSchema),
@@ -21,19 +22,19 @@ export const useSignInForm = (next: string) => {
     },
   })
 
-  const inProgress = form.formState.isSubmitting || isRedirecting
+  const inProgress = signInMutation.isPending || isRedirecting
 
-  const handleSubmit = async (data: TSignInFormValues) => {
-    const { error } = await authClient.signIn.email(data)
-
-    if (error) {
-      toast.error(error.message ?? "Could not sign in")
-      return
-    }
-
-    startRedirect(() => {
-      router.push(next)
-      router.refresh()
+  const handleSubmit = (data: TSignInFormValues) => {
+    signInMutation.mutate(data, {
+      onSuccess: () => {
+        startRedirect(() => {
+          router.push(next)
+          router.refresh()
+        })
+      },
+      onError: (error) => {
+        toast.error(error.message)
+      },
     })
   }
 

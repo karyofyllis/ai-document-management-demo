@@ -1,14 +1,42 @@
+"use client"
+
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+  createDataTableColumns,
+  DataTable,
+  SortHeader,
+} from "@/components/data-table/data-table"
 import { TMemberRow } from "@/features/workspaces/data/types"
+
+const helper = createDataTableColumns<TMemberRow>()
+
+const columns = helper.columns([
+  helper.accessor("name", {
+    sortFn: "alphanumeric",
+    header: ({ header }) => <SortHeader header={header} label="Member" />,
+    cell: ({ row }) => <MemberCell member={row.original} />,
+  }),
+  helper.accessor("roleRank", {
+    sortFn: "basic",
+    header: ({ header }) => <SortHeader header={header} label="Role" />,
+    cell: ({ row }) => (
+      <Badge variant={row.original.roleVariant}>{row.original.roleLabel}</Badge>
+    ),
+  }),
+  helper.accessor("joinedAt", {
+    sortFn: "basic",
+    header: ({ header }) => <SortHeader header={header} label="Joined" />,
+    cell: ({ row }) => (
+      <span className="text-muted-foreground">{row.original.joinedLabel}</span>
+    ),
+  }),
+])
+
+const COLUMN_CLASS_NAMES = {
+  name: "w-full max-w-0 pl-4",
+  joinedAt: "hidden pr-4 sm:table-cell",
+}
 
 export interface IMembersTableProps {
   members: TMemberRow[]
@@ -16,52 +44,37 @@ export interface IMembersTableProps {
 
 export function MembersTable({ members }: IMembersTableProps) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <Table>
-        <TableHeader className="bg-muted/50">
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="w-full pl-4">Member</TableHead>
-            <TableHead>Role</TableHead>
-            <TableHead className="hidden pr-4 text-right sm:table-cell">
-              Joined
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {members.map((m) => (
-            <TableRow key={m.id} className="h-14">
-              <TableCell className="max-w-0 pl-4">
-                <div className="flex items-center gap-3">
-                  <Avatar>
-                    <AvatarFallback className="bg-accent text-xs font-medium text-accent-foreground">
-                      {m.initials}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium">
-                      {m.name}
-                      {m.isMe && (
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          You
-                        </span>
-                      )}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {m.email}
-                    </span>
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell>
-                <Badge variant={m.roleVariant}>{m.roleLabel}</Badge>
-              </TableCell>
-              <TableCell className="hidden pr-4 text-right whitespace-nowrap text-muted-foreground sm:table-cell">
-                {m.joinedLabel}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+    <DataTable
+      columns={columns}
+      data={members}
+      getRowId={(m) => m.id}
+      initialSorting={[{ id: "roleRank", desc: false }]}
+      columnClassNames={COLUMN_CLASS_NAMES}
+    />
+  )
+}
+
+function MemberCell({ member }: { member: TMemberRow }) {
+  return (
+    <div className="flex items-center gap-3">
+      <Avatar>
+        <AvatarFallback className="bg-accent text-xs font-medium text-accent-foreground">
+          {member.initials}
+        </AvatarFallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate font-medium">
+          {member.name}
+          {member.isMe && (
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
+              You
+            </span>
+          )}
+        </span>
+        <span className="truncate text-xs text-muted-foreground">
+          {member.email}
+        </span>
+      </div>
     </div>
   )
 }

@@ -16,7 +16,10 @@ export type TDocumentRow = {
   id: string
   title: string
   fileKind: TFileKind
+  // Same-origin URL of the worker-made preview; null shows the type icon
+  thumbnailUrl: string | null
   typeLabel: string
+  sizeBytes: number
   sizeLabel: string
   pagesLabel: string | null
   status: TDocumentStatus
@@ -25,8 +28,12 @@ export type TDocumentRow = {
   // Still with the worker: uploaded, extracting or embedding
   isProcessing: boolean
   errorMessage: string | null
+  uploadedAt: number
   uploadedLabel: string
   uploadedShortLabel: string
+  // "2 Dec 2026 by Maria P."
+  metaLabel: string
+  uploadedByLabel: string
   sharingLabel: string
   sharingSourceLabel: string | null
   visibility: TDocumentVisibility
@@ -45,6 +52,8 @@ export type TFolderItem = {
   isRestricted: boolean
   inheritsAcl: boolean
   sharingSourceLabel: string | null
+  // "Folder", or "Shared items only" when only its contents are shared
+  metaLabel: string
   // false when it is only listed as the path to something shared
   canRead: boolean
   canManage: boolean
@@ -151,6 +160,8 @@ export type TItemActions = {
   // Members and above; viewers stay read-only
   canMove: boolean
   downloadingId: string | null
+  // Opens the file viewer
+  onOpenDocument: (documentId: string) => void
   onDownload: (documentId: string) => void
   onShare: (target: TShareTarget) => void
   onMove: (item: TMoveItem) => void

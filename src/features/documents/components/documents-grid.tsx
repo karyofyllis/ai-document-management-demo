@@ -1,76 +1,40 @@
 "use client"
 
 import { LockSimpleIcon } from "@phosphor-icons/react"
-import { useRouter } from "next/navigation"
-import { FileIcon } from "@/features/documents/components/file-icon"
 import { ItemActionsMenu } from "@/features/documents/components/item-actions-menu"
+import { ItemPreview } from "@/features/documents/components/item-preview"
 import { StatusBadge } from "@/features/documents/components/status-badge"
-import {
-  TDocumentRow,
-  TFolderItem,
-  TItemActions,
-  TSelectedItem,
-} from "@/features/documents/data/types"
+import { TItemActions, TSelectedItem } from "@/features/documents/data/types"
+import { TBrowserRow } from "@/features/documents/hooks/use-sorted-items"
 import { cn } from "@/lib/utils"
 
 export interface IDocumentsGridProps {
-  folders: TFolderItem[]
-  documents: TDocumentRow[]
+  rows: TBrowserRow[]
   selected: TSelectedItem | null
   actions: TItemActions
   onSelect: (item: TSelectedItem) => void
+  onOpen: (row: TBrowserRow) => void
 }
 
 export function DocumentsGrid({
-  folders,
-  documents,
+  rows,
   selected,
   actions,
   onSelect,
+  onOpen,
 }: IDocumentsGridProps) {
-  const router = useRouter()
-
-  const isSelected = (kind: TSelectedItem["kind"], id: string) =>
-    selected?.kind === kind && selected.id === id
-
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
-      {folders.map((f) => (
-        <li key={f.id}>
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6">
+      {rows.map((row) => (
+        <li key={row.id}>
           <Tile
-            isSelected={isSelected("folder", f.id)}
-            icon={<FileIcon kind="folder" className="size-14" />}
-            name={f.name}
-            meta={f.canRead ? "Folder" : "Shared items only"}
-            isRestricted={f.isRestricted}
-            menu={
-              <ItemActionsMenu
-                item={{ kind: "folder", folder: f }}
-                actions={actions}
-              />
+            row={row}
+            isSelected={
+              !!selected && `${selected.kind}:${selected.id}` === row.id
             }
-            onSelect={() => onSelect({ kind: "folder", id: f.id })}
-            onOpen={() => router.push(f.href)}
-          />
-        </li>
-      ))}
-
-      {documents.map((d) => (
-        <li key={d.id}>
-          <Tile
-            isSelected={isSelected("document", d.id)}
-            icon={<FileIcon kind={d.fileKind} className="size-14" />}
-            name={d.title}
-            meta={`${d.typeLabel} · ${d.sizeLabel}`}
-            isRestricted={d.isRestricted}
-            badge={<StatusBadge document={d} />}
-            menu={
-              <ItemActionsMenu
-                item={{ kind: "document", document: d }}
-                actions={actions}
-              />
-            }
-            onSelect={() => onSelect({ kind: "document", id: d.id })}
+            actions={actions}
+            onSelect={onSelect}
+            onOpen={onOpen}
           />
         </li>
       ))}
@@ -79,39 +43,37 @@ export function DocumentsGrid({
 }
 
 interface ITileProps {
+  row: TBrowserRow
   isSelected: boolean
-  icon: React.ReactNode
-  name: string
-  meta: string
-  isRestricted: boolean
-  badge?: React.ReactNode
-  menu: React.ReactNode
-  onSelect: () => void
-  onOpen?: () => void
+  actions: TItemActions
+  onSelect: (item: TSelectedItem) => void
+  onOpen: (row: TBrowserRow) => void
 }
 
-function Tile({
-  isSelected,
-  icon,
-  name,
-  meta,
-  isRestricted,
-  badge,
-  menu,
-  onSelect,
-  onOpen,
-}: ITileProps) {
+function Tile({ row, isSelected, actions, onSelect, onOpen }: ITileProps) {
+  const { item } = row
+  const selectedItem: TSelectedItem =
+    item.kind === "folder"
+      ? { kind: "folder", id: item.folder.id }
+      : { kind: "document", id: item.document.id }
+  const isRestricted =
+    item.kind === "folder"
+      ? item.folder.isRestricted
+      : item.document.isRestricted
+  const meta =
+    item.kind === "folder" ? item.folder.metaLabel : item.document.metaLabel
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
 
-    if (e.key === "Enter" && onOpen) {
-      onOpen()
+    if (e.key === "Enter") {
+      onOpen(row)
       return
     }
 
-    if (e.key === "Enter" || e.key === " ") {
+    if (e.key === " ") {
       e.preventDefault()
-      onSelect()
+      onSelect(selectedItem)
     }
   }
 
@@ -120,29 +82,49 @@ function Tile({
       role="button"
       tabIndex={0}
       aria-pressed={isSelected}
+      aria-label={row.name}
       className={cn(
-        "group/tile relative flex h-full cursor-default flex-col rounded-xl border bg-card p-3 transition-colors outline-none hover:border-primary/40 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring",
-        isSelected && "border-primary bg-accent hover:bg-accent"
+        "group/tile relative flex cursor-default flex-col gap-3 rounded-2xl p-2 transition-all outline-none hover:bg-card hover:shadow-lg hover:shadow-black/5 focus-visible:ring-2 focus-visible:ring-ring",
+        isSelected && "bg-accent hover:bg-accent"
       )}
-      onClick={onSelect}
-      onDoubleClick={onOpen}
+      onClick={() => onSelect(selectedItem)}
+      onDoubleClick={() => onOpen(row)}
       onKeyDown={handleKeyDown}
     >
-      <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 pointer-coarse:opacity-100">
-        {menu}
+      <div className="relative">
+        <ItemPreview
+          item={item}
+          variant="tile"
+          className={cn(
+            "aspect-[4/3] w-full rounded-xl border transition-colors",
+            isSelected && "border-primary ring-2 ring-primary/30"
+          )}
+        />
+        <div className="absolute right-2 bottom-2 left-2 flex items-end justify-between gap-2">
+          <ItemActionsMenu
+            item={item}
+            actions={actions}
+            className="bg-background/90 opacity-0 shadow-sm backdrop-blur transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 pointer-coarse:opacity-100"
+          />
+          {item.kind === "document" && <StatusBadge document={item.document} />}
+        </div>
       </div>
 
-      <div className="flex h-24 items-center justify-center">{icon}</div>
-
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="truncate text-sm font-medium" title={name}>
-          {name}
+      <div className="flex min-w-0 flex-col items-center gap-0.5 px-1 text-center">
+        <span className="flex max-w-full items-center gap-1 text-sm font-medium">
+          {isRestricted && (
+            <LockSimpleIcon
+              aria-label="Restricted"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+          )}
+          <span className="truncate" title={row.name}>
+            {row.name}
+          </span>
         </span>
-        <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-          {isRestricted && <LockSimpleIcon className="size-3 shrink-0" />}
+        <span className="max-w-full truncate text-xs text-muted-foreground">
           {meta}
         </span>
-        {badge}
       </div>
     </div>
   )

@@ -1,28 +1,29 @@
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 import { toast } from "sonner"
-import { authClient } from "@/core/auth-client"
+import { useSignOutMutation } from "@/features/auth/hooks/use-auth-mutations"
 
 export const useSignOut = () => {
   const router = useRouter()
   const [isRedirecting, startRedirect] = useTransition()
+  const signOutMutation = useSignOutMutation()
 
   const handleSignOut = () => {
-    startRedirect(async () => {
-      const { error } = await authClient.signOut()
-
-      if (error) {
+    signOutMutation.mutate(undefined, {
+      onSuccess: () => {
+        startRedirect(() => {
+          router.push("/sign-in")
+          router.refresh()
+        })
+      },
+      onError: () => {
         toast.error("Could not sign out")
-        return
-      }
-
-      router.push("/sign-in")
-      router.refresh()
+      },
     })
   }
 
   return {
-    inProgress: isRedirecting,
+    inProgress: signOutMutation.isPending || isRedirecting,
     handleSignOut,
   }
 }

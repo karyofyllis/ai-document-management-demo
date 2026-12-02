@@ -3,7 +3,10 @@
 import {
   ArrowsOutCardinalIcon,
   DownloadSimpleIcon,
+  EyeIcon,
+  FileTextIcon,
   FolderOpenIcon,
+  InfoIcon,
   LockSimpleIcon,
   PencilSimpleIcon,
   ShareNetworkIcon,
@@ -13,7 +16,7 @@ import {
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { FileIcon } from "@/features/documents/components/file-icon"
+import { ItemPreview } from "@/features/documents/components/item-preview"
 import { StatusBadge } from "@/features/documents/components/status-badge"
 import {
   TBrowserItem,
@@ -41,16 +44,24 @@ export function DetailsPanel({
 }: IDetailsPanelProps) {
   if (!item) {
     return (
-      <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-        <div className="flex size-20 items-center justify-center rounded-2xl bg-muted">
-          <FileIcon kind="folder" className="size-10" />
+      <div className="flex flex-col items-center gap-4 px-6 py-12 text-center">
+        <div className="relative">
+          <FileTextIcon
+            weight="duotone"
+            className="size-20 text-primary/70"
+            aria-hidden
+          />
+          <InfoIcon
+            weight="fill"
+            className="absolute -right-1 -bottom-1 size-8 rounded-full bg-card text-primary"
+            aria-hidden
+          />
         </div>
-        <div className="flex flex-col gap-1">
-          <p className="font-semibold">{folderName}</p>
-          <p className="text-sm text-muted-foreground">{summaryLabel}</p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Select a file or folder to view details.
+        </p>
         <p className="text-xs text-muted-foreground">
-          Select a file or folder to see its details.
+          {folderName} · {summaryLabel}
         </p>
       </div>
     )
@@ -92,7 +103,11 @@ function FolderDetails({
 }) {
   return (
     <>
-      <Preview kind="folder" name={folder.name} subtitle="Folder" />
+      <Preview
+        item={{ kind: "folder", folder }}
+        name={folder.name}
+        subtitle={folder.metaLabel}
+      />
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" render={<Link href={folder.href} />}>
@@ -162,13 +177,18 @@ function DocumentDetails({
   return (
     <>
       <Preview
-        kind={document.fileKind}
+        item={{ kind: "document", document }}
         name={document.title}
-        subtitle={document.typeLabel}
+        subtitle={`${document.typeLabel} · ${document.sizeLabel}`}
       />
 
       <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => actions.onOpenDocument(document.id)}>
+          <EyeIcon />
+          Preview
+        </Button>
         <Button
+          variant="outline"
           size="sm"
           disabled={actions.downloadingId === document.id}
           onClick={() => actions.onDownload(document.id)}
@@ -230,6 +250,7 @@ function DocumentDetails({
           <DetailRow label="Pages" value={document.pagesLabel} />
         )}
         <DetailRow label="Uploaded" value={document.uploadedLabel} />
+        <DetailRow label="Uploaded by" value={document.uploadedByLabel} />
         <SharingRow
           isRestricted={document.isRestricted}
           sourceLabel={document.sharingSourceLabel}
@@ -240,19 +261,21 @@ function DocumentDetails({
 }
 
 function Preview({
-  kind,
+  item,
   name,
   subtitle,
 }: {
-  kind: TDocumentRow["fileKind"] | "folder"
+  item: TBrowserItem
   name: string
   subtitle: string
 }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <div className="flex h-32 w-full items-center justify-center rounded-xl bg-muted/70">
-        <FileIcon kind={kind} className="size-16" />
-      </div>
+      <ItemPreview
+        item={item}
+        variant="panel"
+        className="aspect-[4/3] w-full rounded-xl border"
+      />
       <div className="flex w-full min-w-0 flex-col gap-0.5">
         <p className="font-semibold break-words">{name}</p>
         <p className="text-xs text-muted-foreground">{subtitle}</p>

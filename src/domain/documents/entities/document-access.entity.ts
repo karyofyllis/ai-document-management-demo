@@ -37,6 +37,8 @@ export interface IReaderScope {
 
 export interface IReadableDocument extends IDocument {
   canManage: boolean
+  // null when the uploader's account is gone
+  uploadedByName: string | null
 }
 
 export const toReaderScope = (member: IMember): IReaderScope => ({
