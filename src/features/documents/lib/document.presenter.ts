@@ -105,7 +105,9 @@ export const DocumentPresenter = {
     id: document.id,
     title: document.title,
     fileKind: fileKindOf(document.mimeType),
-    thumbnailUrl: null,
+    thumbnailUrl: document.thumbnailKey
+      ? `/api/workspaces/${document.workspaceId}/documents/${document.id}/thumbnail?v=${document.updatedAt.getTime()}`
+      : null,
     typeLabel: TYPE_LABELS[document.mimeType] ?? "File",
     sizeBytes: document.sizeBytes,
     sizeLabel: formatSize(document.sizeBytes),
