@@ -33,9 +33,9 @@ export default async function ConversationPage({
 
   const { title, messages } = AskPresenter.toConversation(conversation)
 
-  // Fill the screen below the top bar (3.5rem) and layout padding (2 x 1-1.5rem)
+  // Fill the screen below the top bar (4rem) and layout padding (2 x 1-1.5rem)
   return (
-    <div className="flex h-[calc(100svh-5.5rem)] flex-col gap-4 md:h-[calc(100svh-6.5rem)]">
+    <div className="flex h-[calc(100svh-6rem)] flex-col gap-4 md:h-[calc(100svh-7rem)]">
       <AskHeader title={title} />
 
       <AskPanel
