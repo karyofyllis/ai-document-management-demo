@@ -1,8 +1,8 @@
 import { container } from "@/core/container"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
-import { FolderPresenter } from "@/features/documents/lib/folder.presenter"
-import { CreateFolderSchema } from "@/features/documents/schemas/folder.schema"
+import { FolderPresenter } from "@/ui/documents/lib/folder.presenter"
+import { CreateFolderSchema } from "@/ui/documents/schemas/folder.schema"
 
 type TParams = { params: Promise<{ workspaceId: string }> }
 

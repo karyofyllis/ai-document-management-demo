@@ -2,8 +2,8 @@ import { Geist_Mono, Inter } from "next/font/google"
 
 import "./globals.css"
 import { Providers } from "@/app/providers"
-import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils"
+import { ThemeProvider } from "@/shared/components/theme-provider"
+import { cn } from "@/shared/lib/utils"
 
 const fontSans = Inter({
   subsets: ["latin", "greek"],

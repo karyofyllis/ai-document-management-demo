@@ -1,9 +1,9 @@
 import { container } from "@/core/container"
 import { requirePageMember } from "@/core/session"
 import { hasMinRole } from "@/domain/workspaces/entities/member.entity"
-import { InviteMemberDialog } from "@/features/workspaces/components/invite-member-dialog"
-import { MembersTable } from "@/features/workspaces/components/members-table"
-import { WorkspacePresenter } from "@/features/workspaces/lib/workspace.presenter"
+import { InviteMemberDialog } from "@/ui/workspaces/components/invite-member-dialog"
+import { MembersTable } from "@/ui/workspaces/components/members-table"
+import { WorkspacePresenter } from "@/ui/workspaces/lib/workspace.presenter"
 
 export default async function MembersPage({
   params,

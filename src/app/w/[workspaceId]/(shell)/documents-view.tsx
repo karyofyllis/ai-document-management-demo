@@ -4,9 +4,9 @@ import { env } from "@/core/env"
 import { AppError } from "@/core/errors"
 import { requirePageMember } from "@/core/session"
 import { hasMinRole } from "@/domain/workspaces/entities/member.entity"
-import { DocumentsBrowser } from "@/features/documents/components/documents-browser"
-import { DocumentPresenter } from "@/features/documents/lib/document.presenter"
-import { FolderPresenter } from "@/features/documents/lib/folder.presenter"
+import { DocumentsBrowser } from "@/ui/documents/components/documents-browser"
+import { DocumentPresenter } from "@/ui/documents/lib/document.presenter"
+import { FolderPresenter } from "@/ui/documents/lib/folder.presenter"
 
 export interface IDocumentsViewProps {
   workspaceId: string

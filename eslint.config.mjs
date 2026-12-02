@@ -13,8 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // Generated / vendored
-    "src/components/ui/**",
-    "src/hooks/use-mobile.ts",
+    "src/shared/components/ui/**",
+    "src/shared/hooks/use-mobile.ts",
     "drizzle/**",
   ]),
   // Config is read only through core/env.ts
@@ -45,22 +45,27 @@ const eslintConfig = defineConfig([
               from: [
                 "./src/infrastructure",
                 "./src/core",
-                "./src/features",
+                "./src/ui",
                 "./src/app",
                 "./src/worker",
                 "./src/db",
-                "./src/components",
+                "./src/shared",
               ],
               message: "domain must not depend on outer layers.",
             },
             {
-              target: ["./src/features", "./src/app"],
+              target: ["./src/ui", "./src/app"],
               from: ["./src/infrastructure", "./src/db"],
               message: "Go through a use case via core/container.",
             },
             {
               target: "./src/worker",
-              from: ["./src/features", "./src/app", "./src/components"],
+              from: [
+                "./src/ui",
+                "./src/app",
+                "./src/shared/components",
+                "./src/shared/hooks",
+              ],
               message: "The worker must not import UI code.",
             },
           ],

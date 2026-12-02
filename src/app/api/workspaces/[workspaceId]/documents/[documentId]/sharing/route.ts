@@ -1,7 +1,7 @@
 import { container } from "@/core/container"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
-import { ShareDocumentSchema } from "@/features/documents/schemas/share-document.schema"
+import { ShareDocumentSchema } from "@/ui/documents/schemas/share-document.schema"
 
 type TParams = { params: Promise<{ workspaceId: string; documentId: string }> }
 

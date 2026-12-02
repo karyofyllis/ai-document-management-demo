@@ -1,7 +1,7 @@
 import { container } from "@/core/container"
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
-import { AskPresenter } from "@/features/ask/lib/ask.presenter"
+import { AskPresenter } from "@/ui/ask/lib/ask.presenter"
 
 type TParams = {
   params: Promise<{ workspaceId: string; conversationId: string }>

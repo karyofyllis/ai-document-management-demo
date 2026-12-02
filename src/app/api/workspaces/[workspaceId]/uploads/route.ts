@@ -5,7 +5,7 @@ import { requireActor } from "@/core/session"
 import {
   IdempotencyKeySchema,
   RequestUploadSchema,
-} from "@/features/documents/schemas/request-upload.schema"
+} from "@/ui/documents/schemas/request-upload.schema"
 
 export async function POST(
   req: Request,

@@ -6,8 +6,8 @@ import { handleRouteError, parseBody } from "@/core/http"
 import { logger } from "@/core/logger"
 import { requireActor } from "@/core/session"
 import { ASK_QUESTION_MAX_LENGTH } from "@/domain/ask/use-cases/ask-question.use-case"
-import { TAskMessage } from "@/features/ask/data/types"
-import { AskPresenter } from "@/features/ask/lib/ask.presenter"
+import { TAskMessage } from "@/ui/ask/data/types"
+import { AskPresenter } from "@/ui/ask/lib/ask.presenter"
 
 const AskBodySchema = z.object({
   conversationId: z.uuid("Invalid conversation"),

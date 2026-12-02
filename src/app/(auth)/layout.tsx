@@ -1,4 +1,4 @@
-import { AuthShell } from "@/features/auth/components/auth-shell"
+import { AuthShell } from "@/ui/auth/components/auth-shell"
 
 export default function AuthLayout({
   children,

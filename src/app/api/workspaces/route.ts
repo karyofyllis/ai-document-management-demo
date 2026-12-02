@@ -1,7 +1,7 @@
 import { container } from "@/core/container"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
-import { CreateWorkspaceSchema } from "@/features/workspaces/schemas/create-workspace.schema"
+import { CreateWorkspaceSchema } from "@/ui/workspaces/schemas/create-workspace.schema"
 
 export async function GET() {
   try {

@@ -4,14 +4,14 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
+} from "@/shared/components/ui/card"
 import { container } from "@/core/container"
 import { requirePageActor } from "@/core/session"
 import { AppError } from "@/domain/shared/app-error"
-import { AuthShell } from "@/features/auth/components/auth-shell"
-import { SignOutButton } from "@/features/auth/components/sign-out-button"
-import { AcceptInvitationCard } from "@/features/workspaces/components/accept-invitation-card"
-import { WorkspacePresenter } from "@/features/workspaces/lib/workspace.presenter"
+import { AuthShell } from "@/ui/auth/components/auth-shell"
+import { SignOutButton } from "@/ui/auth/components/sign-out-button"
+import { AcceptInvitationCard } from "@/ui/workspaces/components/accept-invitation-card"
+import { WorkspacePresenter } from "@/ui/workspaces/lib/workspace.presenter"
 
 const findInvitation = async (
   actor: Awaited<ReturnType<typeof requirePageActor>>,

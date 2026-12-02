@@ -2,8 +2,8 @@ import { container } from "@/core/container"
 import { AppError } from "@/core/errors"
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
-import { DocumentPresenter } from "@/features/documents/lib/document.presenter"
-import { FolderIdQuerySchema } from "@/features/documents/schemas/folder.schema"
+import { DocumentPresenter } from "@/ui/documents/lib/document.presenter"
+import { FolderIdQuerySchema } from "@/ui/documents/schemas/folder.schema"
 
 // ?folderId= lists one folder; without it, the workspace root
 export async function GET(

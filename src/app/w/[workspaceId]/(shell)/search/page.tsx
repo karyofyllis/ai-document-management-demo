@@ -1,8 +1,8 @@
 import { container } from "@/core/container"
 import { requirePageMember } from "@/core/session"
-import { SearchResultsTable } from "@/features/documents/components/search-results-table"
-import { SearchPresenter } from "@/features/documents/lib/search.presenter"
-import { SearchQuerySchema } from "@/features/documents/schemas/search.schema"
+import { SearchResultsTable } from "@/ui/documents/components/search-results-table"
+import { SearchPresenter } from "@/ui/documents/lib/search.presenter"
+import { SearchQuerySchema } from "@/ui/documents/schemas/search.schema"
 
 export default async function SearchPage({
   params,

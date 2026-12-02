@@ -1,7 +1,7 @@
 import { container } from "@/core/container"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
-import { UpdateFolderSchema } from "@/features/documents/schemas/folder.schema"
+import { UpdateFolderSchema } from "@/ui/documents/schemas/folder.schema"
 
 type TParams = { params: Promise<{ workspaceId: string; folderId: string }> }
 

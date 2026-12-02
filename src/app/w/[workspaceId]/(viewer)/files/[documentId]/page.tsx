@@ -3,9 +3,9 @@ import { container } from "@/core/container"
 import { AppError } from "@/core/errors"
 import { requirePageMember } from "@/core/session"
 import { hasMinRole } from "@/domain/workspaces/entities/member.entity"
-import { FileViewer } from "@/features/documents/components/file-viewer"
-import { DocumentPresenter } from "@/features/documents/lib/document.presenter"
-import { FolderPresenter } from "@/features/documents/lib/folder.presenter"
+import { FileViewer } from "@/ui/documents/components/file-viewer"
+import { DocumentPresenter } from "@/ui/documents/lib/document.presenter"
+import { FolderPresenter } from "@/ui/documents/lib/folder.presenter"
 
 export default async function FilePage({
   params,

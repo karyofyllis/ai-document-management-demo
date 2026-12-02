@@ -1,9 +1,9 @@
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { SidebarInset, SidebarProvider } from "@/shared/components/ui/sidebar"
 import { container } from "@/core/container"
 import { requirePageMember } from "@/core/session"
-import { AppTopBar } from "@/features/workspaces/components/app-top-bar"
-import { WorkspaceSidebar } from "@/features/workspaces/components/workspace-sidebar"
-import { WorkspacePresenter } from "@/features/workspaces/lib/workspace.presenter"
+import { AppTopBar } from "@/ui/workspaces/components/app-top-bar"
+import { WorkspaceSidebar } from "@/ui/workspaces/components/workspace-sidebar"
+import { WorkspacePresenter } from "@/ui/workspaces/lib/workspace.presenter"
 
 export default async function WorkspaceLayout({
   children,

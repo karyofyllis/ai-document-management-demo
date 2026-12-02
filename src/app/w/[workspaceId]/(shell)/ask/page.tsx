@@ -1,6 +1,6 @@
 import { requirePageMember } from "@/core/session"
-import { AskHeader } from "@/features/ask/components/ask-header"
-import { AskPanel } from "@/features/ask/components/ask-panel"
+import { AskHeader } from "@/ui/ask/components/ask-header"
+import { AskPanel } from "@/ui/ask/components/ask-panel"
 
 export default async function AskPage({
   params,

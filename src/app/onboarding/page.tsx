@@ -1,6 +1,6 @@
 import { requirePageActor } from "@/core/session"
-import { AuthShell } from "@/features/auth/components/auth-shell"
-import { CreateWorkspaceForm } from "@/features/workspaces/components/create-workspace-form"
+import { AuthShell } from "@/ui/auth/components/auth-shell"
+import { CreateWorkspaceForm } from "@/ui/workspaces/components/create-workspace-form"
 
 export default async function OnboardingPage() {
   await requirePageActor("/onboarding")

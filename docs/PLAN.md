@@ -3,8 +3,9 @@
 Work one phase at a time with Claude Code. For each phase: plan mode first → review the plan →
 implement → run quality gates → manually test → commit. Today's goal: phases 0–5. 6–8 are stretch.
 
-Folder layout: source in `src/` (`app/`, `components/ui/` (shadcn), `features/`, `domain/`,
-`infrastructure/`, `core/`, `lib/`, `hooks/`, `worker/`, `db/` (Drizzle schema), `proxy.ts`). At the root:
+Folder layout: source in `src/` (`app/` (Next routes), `core/`, `db/` (Drizzle schema), `domain/`,
+`infrastructure/`, `ui/` (UI layer, one folder per feature), `shared/` (`components/` incl. shadcn
+`components/ui/`, `hooks/`, `lib/`), `worker/`, `proxy.ts`). At the root:
 `drizzle/` (migrations), `evals/`, `docs/`, `docker/`, configs. Alias `@/*` → `./src/*`.
 
 ## Progress log
@@ -40,7 +41,7 @@ Update at the end of every phase: status, date, key decisions, known gaps. Read 
 - `src/db/schema.ts` (tables from ARCHITECTURE), first migration with `CREATE EXTENSION IF NOT EXISTS vector`.
 - shadcn components needed later, all via CLI: `sidebar button table badge dialog form input
   textarea select dropdown-menu sonner skeleton progress scroll-area tabs card avatar`.
-- Layer lint rule (`import/no-restricted-paths`): domain ↛ outer layers; features/app ↛ infrastructure.
+- Layer lint rule (`import/no-restricted-paths`): domain ↛ outer layers (incl. `shared/`); ui/app ↛ infrastructure, db; worker ↛ ui, app, React code in `shared/`.
 - Done when: `docker compose up -d db redis tika`, `bun run db:migrate`, `bun dev` and `bun run worker`
   work, and `docker compose --profile app up --build` runs the whole stack.
 

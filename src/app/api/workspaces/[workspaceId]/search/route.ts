@@ -2,8 +2,8 @@ import { container } from "@/core/container"
 import { AppError } from "@/core/errors"
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
-import { SearchPresenter } from "@/features/documents/lib/search.presenter"
-import { SearchQuerySchema } from "@/features/documents/schemas/search.schema"
+import { SearchPresenter } from "@/ui/documents/lib/search.presenter"
+import { SearchQuerySchema } from "@/ui/documents/schemas/search.schema"
 
 // ?q= matches file and folder names across the workspace
 export async function GET(

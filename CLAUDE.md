@@ -26,7 +26,7 @@ bun run test   # Vitest (`bun test` would run Bun's own runner)
 
 - Package manager is **Bun**.
 - UI: **shadcn components only**, added with `bunx shadcn@latest add`. Restyling them in
-  `src/components/ui/` is allowed (keep their API); never add primitives from outside the registry.
+  `src/shared/components/ui/` is allowed (keep their API); never add primitives from outside the registry.
 - Data tables use **TanStack Table**; client requests use **TanStack Query**.
 - Never commit secrets or `.env*` files. Read config only through `src/core/env.ts` (Zod-validated).
 - Authorization is enforced in **use cases**, never only in the UI.

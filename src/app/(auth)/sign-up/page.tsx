@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { getActor } from "@/core/session"
-import { SignUpForm } from "@/features/auth/components/sign-up-form"
-import { toSafeRedirect } from "@/lib/safe-redirect"
+import { SignUpForm } from "@/ui/auth/components/sign-up-form"
+import { toSafeRedirect } from "@/shared/lib/safe-redirect"
 
 export default async function SignUpPage({
   searchParams,

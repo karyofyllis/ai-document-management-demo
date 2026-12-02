@@ -2,7 +2,7 @@ import { container } from "@/core/container"
 import { env } from "@/core/env"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
-import { InviteMemberSchema } from "@/features/workspaces/schemas/invite-member.schema"
+import { InviteMemberSchema } from "@/ui/workspaces/schemas/invite-member.schema"
 
 export async function POST(
   req: Request,

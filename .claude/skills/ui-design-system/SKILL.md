@@ -12,7 +12,7 @@ description: >-
 - Use **only components from the shadcn registry**. Add them with the CLI:
   `bunx shadcn@latest add <component>` (e.g. `table`, `dialog`, `badge`, `sidebar`, `command`,
   `popover`, `sonner`, `skeleton`, `dropdown-menu`, `toggle-group`).
-- The look is set **once** in `src/components/ui/` (we own that code): pill buttons and inputs,
+- The look is set **once** in `src/shared/components/ui/` (we own that code): pill buttons and inputs,
   `rounded-xl` cards and menus with soft shadows, small uppercase table headers. Keep each
   component's API; don't build primitives from outside the registry. If something is missing,
   compose shadcn components in a feature component.
@@ -21,13 +21,17 @@ description: >-
 
 ## Data
 - Data tables: **TanStack Table v9** (`useTable`, `tableFeatures`) through
-  `src/components/data-table/`. The documents list and grid share one table (same sorting).
-- Client requests: **TanStack Query** hooks in `src/features/*/hooks/`, API wrappers in `apis/`.
+  `src/shared/components/data-table/`. The documents list and grid share one table (same sorting).
+- Client requests: **TanStack Query** hooks in `src/ui/*/hooks/`, API wrappers in `apis/`.
 
 ## Where code goes
-- Feature UI in `src/features/{feature}/components/`. Components render view models (`T*`), not entities.
+- `src/ui/` is the UI layer only, one folder per feature (`ask`, `auth`, `documents`, `workspaces`)
+  with `apis/`, `hooks/`, `components/`, `lib/` (presenters), `data/` (view models), `schemas/`.
+- Feature UI in `src/ui/{feature}/components/`. Components render view models (`T*`), not entities.
+- Code used by more than one feature goes in `src/shared/`: `components/` (shadcn `ui/`,
+  `data-table/`, app-wide pieces), `hooks/` (generic React hooks), `lib/` (`cn`, `api-client`, helpers).
 - Formatting (dates, sizes, statuses) in presenters, not JSX.
-- Forms: shadcn `field` (base-vega has no `form`) + react-hook-form `Controller` + Zod, schemas in `src/features/*/schemas/`.
+- Forms: shadcn `field` (base-vega has no `form`) + react-hook-form `Controller` + Zod, schemas in `src/ui/*/schemas/`.
 - Icons: Phosphor (`@phosphor-icons/react`). Toasts: shadcn `sonner`.
 
 ## Layout

@@ -2,9 +2,9 @@ import { notFound } from "next/navigation"
 import { container } from "@/core/container"
 import { AppError } from "@/core/errors"
 import { requirePageMember } from "@/core/session"
-import { AskHeader } from "@/features/ask/components/ask-header"
-import { AskPanel } from "@/features/ask/components/ask-panel"
-import { AskPresenter } from "@/features/ask/lib/ask.presenter"
+import { AskHeader } from "@/ui/ask/components/ask-header"
+import { AskPanel } from "@/ui/ask/components/ask-panel"
+import { AskPresenter } from "@/ui/ask/lib/ask.presenter"
 
 const loadConversation = async (
   ...args: Parameters<typeof container.getConversation.execute>
