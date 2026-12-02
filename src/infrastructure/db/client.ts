@@ -1,7 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres"
 import { Pool } from "pg"
 import { env } from "@/core/env"
-import { logger } from "@/core/logger"
 import * as schema from "@/db/schema"
 
 const createPool = () => {
@@ -12,9 +11,10 @@ const createPool = () => {
     statement_timeout: 30_000,
   })
 
-  // An idle client that drops (Postgres restart) emits here; with no listener the process crashes
+  // An idle client that drops (Postgres restart) emits here; with no listener the process crashes.
+  // console, not the pino logger: pages load this module and pino's dev transport breaks there
   pool.on("error", (error) => {
-    logger.error({ err: error }, "idle database client failed")
+    console.error("idle database client failed", error)
   })
 
   return pool

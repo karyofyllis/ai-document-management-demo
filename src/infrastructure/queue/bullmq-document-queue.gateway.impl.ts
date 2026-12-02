@@ -8,7 +8,6 @@ import {
   PROCESS_DOCUMENT_QUEUE,
 } from "@/infrastructure/queue/queues"
 import { createRedis } from "@/infrastructure/redis/client"
-import { logger } from "@/core/logger"
 import { inject, injectable } from "@/domain/shared/di"
 import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
@@ -27,9 +26,10 @@ export class BullMqDocumentQueueGateway implements IDocumentQueueGateway {
         connection: createRedis(),
       })
 
-      // An "error" event with no listener would crash the process
+      // An "error" event with no listener would crash the process.
+      // console, not the pino logger: pages load this module and pino's dev transport breaks there
       this.queue.on("error", (error) => {
-        logger.error({ err: error }, "document queue connection failed")
+        console.error("document queue connection failed", error)
       })
     }
 
