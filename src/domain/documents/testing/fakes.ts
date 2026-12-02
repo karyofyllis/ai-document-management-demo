@@ -313,6 +313,7 @@ export class FakeStorageGateway implements IStorageGateway {
   uploadUrls: ICreateUploadUrlInput[] = []
   // Written by putObject, with their bytes
   written = new Map<string, { bytes: Uint8Array; contentType: string }>()
+  reads: string[] = []
 
   put(key: string, sizeBytes: number) {
     this.objects.set(key, { sizeBytes, contentType: null })
@@ -323,6 +324,8 @@ export class FakeStorageGateway implements IStorageGateway {
   }
 
   async getObject(key: string) {
+    this.reads.push(key)
+
     const written = this.written.get(key)
     if (written) return written.bytes
 

@@ -7,12 +7,15 @@ import {
   FakeLlmUsageRepository,
   FakeStorageGateway,
   FakeTextExtractor,
+  FakeThumbnailGateway,
   FakeTokenizer,
   makeSha,
 } from "@/domain/documents/testing/fakes"
+import { GenerateThumbnail } from "@/domain/documents/use-cases/generate-thumbnail.use-case"
 import {
   NO_TEXT_ERROR,
   ProcessDocument,
+  TThumbnailResult,
 } from "@/domain/documents/use-cases/process-document.use-case"
 
 const command = {
@@ -27,6 +30,7 @@ describe("ProcessDocument", () => {
   let extractor: FakeTextExtractor
   let embeddings: FakeEmbeddingGateway
   let usage: FakeLlmUsageRepository
+  let thumbnails: FakeThumbnailGateway
   let useCase: ProcessDocument
 
   beforeEach(async () => {
@@ -35,13 +39,15 @@ describe("ProcessDocument", () => {
     extractor = new FakeTextExtractor()
     embeddings = new FakeEmbeddingGateway()
     usage = new FakeLlmUsageRepository()
+    thumbnails = new FakeThumbnailGateway()
     useCase = new ProcessDocument(
       repo,
       storage,
       extractor,
       new FakeTokenizer(),
       embeddings,
-      usage
+      usage,
+      new GenerateThumbnail(repo, storage, thumbnails)
     )
 
     const document = await repo.create({
@@ -86,6 +92,30 @@ describe("ProcessDocument", () => {
         userId: null,
       }),
     ])
+  })
+
+  it("downloads the file once for the thumbnail and the text", async () => {
+    const results: TThumbnailResult[] = []
+
+    await useCase.execute({ ...command, onThumbnail: (r) => results.push(r) })
+
+    expect(storage.reads).toEqual(["ws/ws-1/docs/doc-1/Scan.pdf"])
+    expect(thumbnails.rendered).toEqual(["application/pdf"])
+    expect(results).toEqual([{ outcome: "created" }])
+  })
+
+  it("still processes the text when the thumbnail fails", async () => {
+    const results: TThumbnailResult[] = []
+
+    thumbnails.failingTypes = ["application/pdf"]
+
+    const outcome = await useCase.execute({
+      ...command,
+      onThumbnail: (r) => results.push(r),
+    })
+
+    expect(outcome).toBe("ready")
+    expect(results).toEqual([{ outcome: "failed", error: expect.any(Error) }])
   })
 
   it("does not duplicate chunks when run again", async () => {

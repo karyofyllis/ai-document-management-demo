@@ -1,7 +1,9 @@
 import { Queue, Worker } from "bullmq"
 import { resolve } from "@/core/container"
-import { GenerateThumbnail } from "@/domain/documents/use-cases/generate-thumbnail.use-case"
-import { ProcessDocument } from "@/domain/documents/use-cases/process-document.use-case"
+import {
+  ProcessDocument,
+  TThumbnailResult,
+} from "@/domain/documents/use-cases/process-document.use-case"
 import { ReconcileDocuments } from "@/domain/documents/use-cases/reconcile-documents.use-case"
 import { env } from "@/core/env"
 import { logger } from "@/core/logger"
@@ -21,18 +23,19 @@ const processWorker = new Worker<IProcessDocumentJob>(
   async (job) => {
     const isFinalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1)
 
-    // First and best effort: the preview shows while text is still extracted
-    try {
-      const thumbnail = await resolve(GenerateThumbnail).execute(job.data)
+    const handleThumbnail = (thumbnail: TThumbnailResult) => {
+      if (thumbnail.outcome === "failed") {
+        logger.warn({ jobId: job.id, err: thumbnail.error }, "thumbnail failed")
+        return
+      }
 
-      logger.info({ jobId: job.id, thumbnail }, "thumbnail")
-    } catch (error) {
-      logger.warn({ jobId: job.id, err: error }, "thumbnail failed")
+      logger.info({ jobId: job.id, thumbnail: thumbnail.outcome }, "thumbnail")
     }
 
     const outcome = await resolve(ProcessDocument).execute({
       ...job.data,
       isFinalAttempt,
+      onThumbnail: handleThumbnail,
     })
 
     logger.info({ jobId: job.id, outcome }, "document processed")

@@ -7,6 +7,8 @@ import { TOKENS } from "@/domain/shared/tokens"
 export interface IGenerateThumbnailCommand {
   documentId: string
   workspaceId: string
+  // The file, when the caller has already downloaded it
+  bytes?: Uint8Array
 }
 
 export type TGenerateThumbnailOutcome = "created" | "skipped" | "unsupported"
@@ -30,6 +32,7 @@ export class GenerateThumbnail {
   async execute({
     documentId,
     workspaceId,
+    bytes,
   }: IGenerateThumbnailCommand): Promise<TGenerateThumbnailOutcome> {
     const document = await this.repo.findById(workspaceId, documentId)
     if (!document || document.thumbnailKey) return "skipped"
@@ -37,8 +40,8 @@ export class GenerateThumbnail {
       return "unsupported"
     }
 
-    const bytes = await this.storage.getObject(document.r2Key)
-    const image = await this.thumbnails.render(bytes, document.mimeType)
+    const file = bytes ?? (await this.storage.getObject(document.r2Key))
+    const image = await this.thumbnails.render(file, document.mimeType)
     const key = thumbnailKeyOf(workspaceId, documentId)
 
     await this.storage.putObject(key, image, THUMBNAIL_CONTENT_TYPE)

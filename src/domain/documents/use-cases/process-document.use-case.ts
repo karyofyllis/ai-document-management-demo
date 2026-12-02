@@ -10,6 +10,10 @@ import { IDocumentRepository } from "@/domain/documents/ports/document.repositor
 import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
 import { ITextExtractorGateway } from "@/domain/documents/ports/text-extractor.gateway"
 import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
+import {
+  GenerateThumbnail,
+  TGenerateThumbnailOutcome,
+} from "@/domain/documents/use-cases/generate-thumbnail.use-case"
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
@@ -17,7 +21,12 @@ export interface IProcessDocumentCommand {
   documentId: string
   workspaceId: string
   isFinalAttempt: boolean
+  // Thumbnails are best effort: the caller only hears how it went
+  onThumbnail?: (result: TThumbnailResult) => void
 }
+
+export type TThumbnailResult =
+  { outcome: TGenerateThumbnailOutcome } | { outcome: "failed"; error: unknown }
 
 export type TProcessDocumentOutcome = "ready" | "skipped" | "failed"
 
@@ -39,13 +48,16 @@ export class ProcessDocument {
     @inject(TOKENS.EmbeddingGateway)
     private readonly embeddings: IEmbeddingGateway,
     @inject(TOKENS.LlmUsageRepository)
-    private readonly usage: ILlmUsageRepository
+    private readonly usage: ILlmUsageRepository,
+    @inject(GenerateThumbnail)
+    private readonly generateThumbnail: GenerateThumbnail
   ) {}
 
   async execute({
     documentId,
     workspaceId,
     isFinalAttempt,
+    onThumbnail,
   }: IProcessDocumentCommand): Promise<TProcessDocumentOutcome> {
     const document = await this.repo.findById(workspaceId, documentId)
     if (!document) return "skipped"
@@ -55,6 +67,10 @@ export class ProcessDocument {
       await this.repo.startStep(workspaceId, documentId, "extracting")
 
       const bytes = await this.storage.getObject(document.r2Key)
+
+      // First, so the preview shows while text is still extracted
+      onThumbnail?.(await this.thumbnail(workspaceId, documentId, bytes))
+
       const extracted = await this.extractor.extract(bytes, document.mimeType)
       const drafts = chunkText(extracted.pages, this.tokenizer)
 
@@ -92,6 +108,24 @@ export class ProcessDocument {
       }
 
       throw error
+    }
+  }
+
+  private async thumbnail(
+    workspaceId: string,
+    documentId: string,
+    bytes: Uint8Array
+  ): Promise<TThumbnailResult> {
+    try {
+      return {
+        outcome: await this.generateThumbnail.execute({
+          workspaceId,
+          documentId,
+          bytes,
+        }),
+      }
+    } catch (error) {
+      return { outcome: "failed", error }
     }
   }
 

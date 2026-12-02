@@ -126,8 +126,8 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
   crashing the worker).
 
 ### Thumbnails
-- `GenerateThumbnail` runs first in each processing job, best effort (a failure is logged, the job
-  goes on): page 1 of a PDF (`pdfjs-dist` legacy build on `@napi-rs/canvas`) or the image, 480px
+- `ProcessDocument` runs `GenerateThumbnail` right after downloading the file, before extraction,
+  with the same bytes (one download per job), best effort (a failure is logged, the job goes on): page 1 of a PDF (`pdfjs-dist` legacy build on `@napi-rs/canvas`) or the image, 480px
   wide WebP (max 960px tall), stored at the fixed key `thumbnails/<workspace>/<document>.webp`, so
   a re-run overwrites. DOCX and TIFF keep their file-type icon. Both libraries load lazily and are
   `serverExternalPackages`, so the web server never loads the native canvas.
