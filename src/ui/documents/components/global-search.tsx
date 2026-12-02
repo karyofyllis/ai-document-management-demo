@@ -84,7 +84,7 @@ export function GlobalSearch({ workspaceId }: IGlobalSearchProps) {
       shouldFilter={false}
       loop
       label="Search files and folders"
-      className="relative w-full max-w-xl overflow-visible rounded-none! bg-transparent p-0"
+      className="relative h-auto w-full max-w-xl overflow-visible rounded-none! bg-transparent p-0"
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
     >
