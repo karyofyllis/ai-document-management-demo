@@ -341,3 +341,55 @@ export const conversationTurns = pgTable(
     ),
   ]
 )
+
+export const agentActionKind = pgEnum("agent_action_kind", [
+  "create_folder",
+  "rename_folder",
+  "rename_document",
+  "move_items",
+])
+
+export const agentActionStatus = pgEnum("agent_action_status", [
+  "pending",
+  "running",
+  "done",
+  "failed",
+  "rejected",
+  "expired",
+])
+
+// Changes the Ask agent proposed; nothing runs until the user approves the card
+export const agentActions = pgTable(
+  "agent_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    // Only this user can approve it, and it runs with their access at that time
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    turnId: uuid("turn_id")
+      .notNull()
+      .references(() => conversationTurns.id, { onDelete: "cascade" }),
+    kind: agentActionKind("kind").notNull(),
+    args: jsonb("args").$type<Record<string, unknown>>().notNull(),
+    // Names as they were when proposed, for the card
+    summary: jsonb("summary").$type<Record<string, unknown>>().notNull(),
+    status: agentActionStatus("status").default("pending").notNull(),
+    result: jsonb("result").$type<Record<string, unknown>>(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("agent_actions_conversation_created_idx").on(
+      t.conversationId,
+      t.createdAt
+    ),
+  ]
+)
