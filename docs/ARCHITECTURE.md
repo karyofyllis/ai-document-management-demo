@@ -119,7 +119,11 @@ Browser ──POST /api/ask (stream)──▶ API: auth → rate limit → allow
 - **Reconciliation** (`maintenance` queue, job scheduler every 5 min): documents in
   `uploaded/extracting/embedding` not updated for > 15 min → `requeueProcessing` (removes a finished
   job with the same id first, so the dedupe does not swallow it; leaves waiting/active jobs alone).
-  `uploaded` rows are re-enqueued only if the object exists in R2 with the right size.
+  `uploaded` rows are re-enqueued only if the object exists in R2 with the right size; with no
+  object after 24 h the row is deleted (the PUT URL expired long ago). Processing rows are scanned
+  before `uploaded` ones, so abandoned uploads cannot fill the 500-row limit. A document with
+  `attempts >= MAX_PROCESSING_ATTEMPTS` (10) is marked `failed` instead of requeued (it keeps
+  crashing the worker).
 
 ### Thumbnails
 - `GenerateThumbnail` runs first in each processing job, best effort (a failure is logged, the job
