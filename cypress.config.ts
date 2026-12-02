@@ -11,6 +11,11 @@ export interface ISeedDocumentInput {
   title: string
 }
 
+export interface ISeedUsageInput {
+  workspaceId: string
+  email: string
+}
+
 const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 2 })
 
 // A ready document straight in the database: no upload, no queue job and no
@@ -44,6 +49,21 @@ const seedDocument = async ({
   return id
 }
 
+// llm_usage rows without calling a model: a chat by the user today and a
+// worker embedding (no user) yesterday
+const seedUsage = async ({ workspaceId, email }: ISeedUsageInput) => {
+  await pool.query(
+    `insert into llm_usage
+      (workspace_id, user_id, kind, model, input_tokens, output_tokens, cost_usd, latency_ms, created_at)
+     values
+      ($1, (select id from "user" where email = $2), 'chat', 'claude-sonnet-5-5', 1000, 200, 0.25, 1200, now()),
+      ($1, null, 'embed', 'text-embedding-3-small', 5000, 0, 0.0001, 300, now() - interval '1 day')`,
+    [workspaceId, email]
+  )
+
+  return null
+}
+
 // Workspaces owned by e2e users go first: their documents point at the users
 const cleanup = async () => {
   const pattern = `%@${E2E_EMAIL_DOMAIN}`
@@ -71,6 +91,7 @@ export default defineConfig({
     setupNodeEvents(on) {
       on("task", {
         seedDocument,
+        seedUsage,
         cleanup,
       })
     },
