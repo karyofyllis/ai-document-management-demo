@@ -58,6 +58,7 @@ export const WorkspacePresenter = {
     id: member.id,
     name: member.name,
     email: member.email,
+    initials: initials(member.name),
     role: member.role,
     roleLabel: ROLE_LABELS[member.role],
     roleVariant: ROLE_VARIANTS[member.role],

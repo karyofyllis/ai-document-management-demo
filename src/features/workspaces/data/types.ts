@@ -13,6 +13,7 @@ export type TMemberRow = {
   id: string
   name: string
   email: string
+  initials: string
   role: TWorkspaceRole
   roleLabel: string
   roleVariant: TRoleBadgeVariant
