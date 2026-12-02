@@ -1,8 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useRouter } from "next/navigation"
-import { useTransition } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
+import { useRedirect } from "@/shared/hooks/use-redirect"
 import { useSignInMutation } from "@/ui/auth/hooks/use-auth-mutations"
 import {
   SignInSchema,
@@ -10,8 +9,7 @@ import {
 } from "@/ui/auth/schemas/sign-in.schema"
 
 export const useSignInForm = (next: string) => {
-  const router = useRouter()
-  const [isRedirecting, startRedirect] = useTransition()
+  const { isRedirecting, redirectTo } = useRedirect()
   const signInMutation = useSignInMutation()
 
   const form = useForm<TSignInFormValues>({
@@ -27,10 +25,7 @@ export const useSignInForm = (next: string) => {
   const handleSubmit = (data: TSignInFormValues) => {
     signInMutation.mutate(data, {
       onSuccess: () => {
-        startRedirect(() => {
-          router.push(next)
-          router.refresh()
-        })
+        redirectTo(next)
       },
       onError: (error) => {
         toast.error(error.message)

@@ -1,8 +1,7 @@
 "use client"
 
-import { useRouter } from "next/navigation"
-import { useTransition } from "react"
 import { toast } from "sonner"
+import { useRedirect } from "@/shared/hooks/use-redirect"
 import { Button } from "@/shared/components/ui/button"
 import {
   Card,
@@ -21,8 +20,7 @@ export interface IAcceptInvitationCardProps {
 export function AcceptInvitationCard({
   invitation,
 }: IAcceptInvitationCardProps) {
-  const router = useRouter()
-  const [isRedirecting, startRedirect] = useTransition()
+  const { isRedirecting, redirectTo } = useRedirect()
   const acceptMutation = useAcceptInvitationMutation()
 
   const inProgress = acceptMutation.isPending || isRedirecting
@@ -30,10 +28,7 @@ export function AcceptInvitationCard({
   const handleAccept = () => {
     acceptMutation.mutate(invitation.id, {
       onSuccess: ({ workspaceId }) => {
-        startRedirect(() => {
-          router.push(`/w/${workspaceId}`)
-          router.refresh()
-        })
+        redirectTo(`/w/${workspaceId}`)
       },
       onError: (error) => {
         toast.error(error.message)

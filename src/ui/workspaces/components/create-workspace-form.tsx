@@ -1,10 +1,9 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useRouter } from "next/navigation"
-import { useTransition } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
+import { useRedirect } from "@/shared/hooks/use-redirect"
 import { Button } from "@/shared/components/ui/button"
 import {
   Card,
@@ -23,8 +22,7 @@ import {
 } from "@/ui/workspaces/schemas/create-workspace.schema"
 
 export function CreateWorkspaceForm() {
-  const router = useRouter()
-  const [isRedirecting, startRedirect] = useTransition()
+  const { isRedirecting, redirectTo } = useRedirect()
   const createMutation = useCreateWorkspaceMutation()
   const form = useForm<TCreateWorkspaceFormValues>({
     resolver: zodResolver(CreateWorkspaceSchema),
@@ -36,10 +34,7 @@ export function CreateWorkspaceForm() {
   const handleSubmit = (data: TCreateWorkspaceFormValues) => {
     createMutation.mutate(data, {
       onSuccess: ({ workspace }) => {
-        startRedirect(() => {
-          router.push(`/w/${workspace.id}`)
-          router.refresh()
-        })
+        redirectTo(`/w/${workspace.id}`)
       },
       onError: (error) => {
         toast.error(error.message)
