@@ -8,6 +8,7 @@ import {
 import { ICitation } from "@/domain/ask/entities/source.entity"
 import { NOT_FOUND_ANSWER } from "@/domain/ask/lib/build-prompt"
 import {
+  TActionCardState,
   TAgentActionView,
   TAnswerSegment,
   TAskActivity,
@@ -45,22 +46,80 @@ const toStoredCitation = (citation: TStoredCitation): TCitation =>
         available: false,
       }
 
-const toAgentAction = (action: IAgentAction): TAgentActionView => ({
-  id: action.id,
-  kind: action.kind,
-  summary: action.summary.text,
-  items: action.summary.items,
-  status: action.status,
-  expiresAt: action.expiresAt.getTime(),
-  failures: (action.result?.items ?? [])
+const toAgentAction = (action: IAgentAction): TAgentActionView => {
+  const items = action.result?.items ?? []
+  const isOutcomeUnknown = !!action.result?.outcomeUnknown
+  const failures = items
     .filter((i) => !i.ok)
     .map((i) => ({ name: i.name, error: i.error ?? "Could not be changed" }))
-    .concat(
-      action.result?.error
-        ? [{ name: action.summary.text, error: action.result.error }]
-        : []
-    ),
-})
+
+  // A failure before any item ran (e.g. the new folder could not be created)
+  if (action.result?.error && !isOutcomeUnknown) {
+    failures.push({ name: action.summary.text, error: action.result.error })
+  }
+
+  return {
+    id: action.id,
+    kind: action.kind,
+    summary: action.summary.text,
+    items: action.summary.items,
+    status: action.status,
+    expiresAt: action.expiresAt.getTime(),
+    failures,
+    doneCount: items.filter((i) => i.ok).length,
+    isOutcomeUnknown,
+  }
+}
+
+const toActionCardState = (
+  action: TAgentActionView,
+  now: number
+): TActionCardState => {
+  const isPending = action.status === "pending" && action.expiresAt > now
+
+  if (isPending) {
+    return {
+      label: "Waiting for your approval",
+      tone: "waiting",
+      canResolve: true,
+    }
+  }
+  if (action.status === "pending" || action.status === "expired") {
+    return {
+      label: "Expired. Ask again to get a new suggestion",
+      tone: "closed",
+      canResolve: false,
+    }
+  }
+  if (action.status === "running") {
+    return { label: "Working on it", tone: "working", canResolve: false }
+  }
+  if (action.status === "done") {
+    return { label: "Done", tone: "done", canResolve: false }
+  }
+  if (action.status === "rejected") {
+    return { label: "Rejected", tone: "closed", canResolve: false }
+  }
+  if (action.isOutcomeUnknown) {
+    return {
+      label: "Outcome unknown, check your files",
+      tone: "problem",
+      canResolve: false,
+    }
+  }
+
+  return {
+    label: action.doneCount > 0 ? "Partly done" : "Could not be done",
+    tone: "problem",
+    canResolve: false,
+  }
+}
+
+const actionsOf = (message: TAskMessage) =>
+  message.parts.flatMap((p) => (p.type === "data-action" ? [p.data] : []))
+
+const activityOf = (message: TAskMessage) =>
+  message.parts.find((p) => p.type === "data-activity")?.data ?? null
 
 const TOOL_ACTIVITY: Record<string, string> = {
   search_documents: "Searching your documents",
@@ -184,7 +243,10 @@ const toErrorMessage = (error: Error) => {
 export const AskPresenter = {
   toCitation,
   toAgentAction,
+  toActionCardState,
+  actionsOf,
   toActivity,
+  activityOf,
   textOf,
   toSegments,
   citedSources,

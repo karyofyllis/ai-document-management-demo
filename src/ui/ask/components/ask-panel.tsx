@@ -184,6 +184,7 @@ export function AskPanel({
           {messages.map((m) => (
             <AskMessage
               key={m.id}
+              workspaceId={workspaceId}
               message={m}
               isStreaming={inProgress && m.id === lastMessage?.id}
               openingDocumentId={openingDocumentId}
@@ -193,6 +194,7 @@ export function AskPanel({
 
           {isWaiting && (
             <AskMessage
+              workspaceId={workspaceId}
               message={{ id: "pending", role: "assistant", parts: [] }}
               isStreaming
               openingDocumentId={null}

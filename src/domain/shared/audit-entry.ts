@@ -1,6 +1,7 @@
 export interface IAuditEntry {
   workspaceId: string
-  actorId: string
+  // null when the system acted, e.g. maintenance
+  actorId: string | null
   action: string
   targetType: string
   targetId: string | null

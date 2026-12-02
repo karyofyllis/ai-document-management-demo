@@ -23,6 +23,10 @@ export type TAgentActionStatus = (typeof AGENT_ACTION_STATUSES)[number]
 export const MOVE_ITEMS_LIMIT = 25
 export const AGENT_ACTION_TTL_MS = 10 * 60 * 1000
 
+// Approve runs in one request: still running after this, the request is gone
+export const AGENT_ACTION_STUCK_AFTER_MS = 5 * 60 * 1000
+export const OUTCOME_UNKNOWN_ERROR = "outcome unknown"
+
 // Lengths are checked again by the use cases that run the action
 const Name = z.string().trim().min(1).max(200)
 const Id = z.string().trim().min(1).max(100)
@@ -98,6 +102,8 @@ export interface IAgentActionResult {
   items: IActionItemResult[]
   error?: string
   createdFolderId?: string
+  // Closed by maintenance: it may have run fully, partly or not at all
+  outcomeUnknown?: boolean
 }
 
 export interface IAgentAction {

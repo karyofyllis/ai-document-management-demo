@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull } from "drizzle-orm"
+import { and, asc, eq, gt, isNull, lt } from "drizzle-orm"
 import { agentActions, auditLog } from "@/db/schema"
 import {
   IAgentAction,
@@ -132,6 +132,44 @@ export class DrizzleAgentActionRepository implements IAgentActionRepository {
       .update(agentActions)
       .set({ status: "expired" })
       .where(and(byId(workspaceId, id), eq(agentActions.status, "pending")))
+  }
+
+  async findStuckRunning(claimedBefore: Date) {
+    const rows = await this.db
+      .select()
+      .from(agentActions)
+      .where(
+        and(
+          eq(agentActions.status, "running"),
+          lt(agentActions.resolvedAt, claimedBefore)
+        )
+      )
+      .limit(100)
+
+    return rows.map(toAction)
+  }
+
+  async closeStuck(
+    workspaceId: string,
+    id: string,
+    result: IAgentActionResult,
+    audit: IAuditEntry
+  ) {
+    return await this.db.transaction(async (tx) => {
+      const rows = await tx
+        .update(agentActions)
+        .set({
+          status: "failed",
+          result: result as unknown as Record<string, unknown>,
+        })
+        .where(and(byId(workspaceId, id), eq(agentActions.status, "running")))
+        .returning({ id: agentActions.id })
+      if (rows.length === 0) return false
+
+      await tx.insert(auditLog).values(audit)
+
+      return true
+    })
   }
 
   async supersedeTurn(workspaceId: string, turnId: string) {

@@ -92,6 +92,31 @@ export class FakeAgentActionRepository implements IAgentActionRepository {
     if (action?.status === "pending") action.status = "expired"
   }
 
+  async findStuckRunning(claimedBefore: Date) {
+    return this.actions.filter(
+      (a) =>
+        a.status === "running" &&
+        a.resolvedAt !== null &&
+        a.resolvedAt.getTime() < claimedBefore.getTime()
+    )
+  }
+
+  async closeStuck(
+    workspaceId: string,
+    id: string,
+    result: IAgentActionResult,
+    audit: IAuditEntry
+  ) {
+    const action = this.find(workspaceId, id)
+    if (action?.status !== "running") return false
+
+    action.status = "failed"
+    action.result = result
+    this.audits.push(audit)
+
+    return true
+  }
+
   async supersedeTurn(workspaceId: string, turnId: string) {
     this.actions
       .filter((a) => a.workspaceId === workspaceId && a.turnId === turnId)

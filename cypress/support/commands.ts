@@ -1,4 +1,8 @@
-import type { ISeedDocumentInput, ISeedUsageInput } from "../../cypress.config"
+import type {
+  ISeedAgentActionsInput,
+  ISeedDocumentInput,
+  ISeedUsageInput,
+} from "../../cypress.config"
 
 export interface ITestUser {
   name: string
@@ -26,6 +30,9 @@ declare global {
       apiAcceptInvitation(invitationId: string): Chainable<void>
       seedDocument(input: ISeedDocumentInput): Chainable<string>
       seedUsage(input: ISeedUsageInput): Chainable<null>
+      seedAgentActions(
+        input: ISeedAgentActionsInput
+      ): Chainable<{ conversationId: string; actionIds: string[] }>
       signUpWithWorkspace(
         user: ITestUser,
         workspaceName?: string
@@ -86,6 +93,13 @@ Cypress.Commands.add("seedDocument", (input: ISeedDocumentInput) =>
 
 Cypress.Commands.add("seedUsage", (input: ISeedUsageInput) =>
   cy.task<null>("seedUsage", input)
+)
+
+Cypress.Commands.add("seedAgentActions", (input: ISeedAgentActionsInput) =>
+  cy.task<{ conversationId: string; actionIds: string[] }>(
+    "seedAgentActions",
+    input
+  )
 )
 
 Cypress.Commands.add(

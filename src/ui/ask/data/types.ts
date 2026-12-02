@@ -29,6 +29,19 @@ export type TAgentActionView = {
   expiresAt: number
   // Items that could not be changed when it ran
   failures: { name: string; error: string }[]
+  doneCount: number
+  // Closed by maintenance after approve: it may have run fully, partly or not at all
+  isOutcomeUnknown: boolean
+}
+
+export type TActionCardTone =
+  "waiting" | "working" | "done" | "problem" | "closed"
+
+// How the card looks at a given moment
+export type TActionCardState = {
+  label: string
+  tone: TActionCardTone
+  canResolve: boolean
 }
 
 // What the assistant is doing between pieces of text ("Searching documents")

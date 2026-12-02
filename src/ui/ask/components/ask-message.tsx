@@ -13,11 +13,13 @@ import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar"
 import { Badge } from "@/shared/components/ui/badge"
 import { Button } from "@/shared/components/ui/button"
 import { Skeleton } from "@/shared/components/ui/skeleton"
+import { AgentActionCard } from "@/ui/ask/components/agent-action-card"
 import { CitationButton } from "@/ui/ask/components/citation-button"
 import { TAskMessage, TCitation } from "@/ui/ask/data/types"
 import { AskPresenter } from "@/ui/ask/lib/ask.presenter"
 
 export interface IAskMessageProps {
+  workspaceId: string
   message: TAskMessage
   isStreaming: boolean
   openingDocumentId: string | null
@@ -25,6 +27,7 @@ export interface IAskMessageProps {
 }
 
 export function AskMessage({
+  workspaceId,
   message,
   isStreaming,
   openingDocumentId,
@@ -37,6 +40,8 @@ export function AskMessage({
   const isNotFound = !isStreaming && AskPresenter.isNotFound(message)
   const isStopped = !isStreaming && AskPresenter.isStopped(message)
   const isInterrupted = !isStreaming && AskPresenter.isInterrupted(message)
+  const actions = AskPresenter.actionsOf(message)
+  const activity = isStreaming ? AskPresenter.activityOf(message) : null
 
   const isOpening = (citation: TCitation) =>
     openingDocumentId === citation.documentId
@@ -79,7 +84,7 @@ export function AskMessage({
         {segments.length === 0 && isStreaming && (
           <div
             className="flex flex-col gap-2 pt-1"
-            aria-label="Searching your documents"
+            aria-label={activity?.label ?? "Searching your documents"}
           >
             <Skeleton className="h-4 w-4/5" />
             <Skeleton className="h-4 w-3/5" />
@@ -112,6 +117,23 @@ export function AskMessage({
             )}
           </p>
         )}
+
+        {activity && (
+          <p
+            className="animate-pulse text-xs text-muted-foreground"
+            aria-live="polite"
+          >
+            {activity.label}...
+          </p>
+        )}
+
+        {actions.map((action) => (
+          <AgentActionCard
+            key={action.id}
+            workspaceId={workspaceId}
+            action={action}
+          />
+        ))}
 
         {isStopped && <p className="text-xs text-muted-foreground">Stopped</p>}
 

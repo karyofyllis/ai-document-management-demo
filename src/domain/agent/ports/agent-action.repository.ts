@@ -42,6 +42,15 @@ export interface IAgentActionRepository {
     audit: IAuditEntry
   ): Promise<void>
   expire(workspaceId: string, id: string): Promise<void>
+  // Claimed (running) before this time and never finished
+  findStuckRunning(claimedBefore: Date): Promise<IAgentAction[]>
+  // running -> failed with the audit entry, in one transaction; false if it finished meanwhile
+  closeStuck(
+    workspaceId: string,
+    id: string,
+    result: IAgentActionResult,
+    audit: IAuditEntry
+  ): Promise<boolean>
   // A retried turn: pending cards expire and every card of the earlier attempt is hidden
   supersedeTurn(workspaceId: string, turnId: string): Promise<void>
   // The current attempt of each turn only

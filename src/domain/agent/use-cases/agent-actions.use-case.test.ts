@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { TAgentActionKind } from "@/domain/agent/entities/agent-action.entity"
 import { makeAgentFixture } from "@/domain/agent/testing/agent-fixture"
+import { ReconcileAgentActions } from "@/domain/agent/use-cases/reconcile-agent-actions.use-case"
 import { TActionDecision } from "@/domain/agent/use-cases/resolve-action.use-case"
 import { makeActor } from "@/domain/workspaces/testing/fakes"
 
@@ -348,6 +349,52 @@ describe("agent actions", () => {
         }),
       ])
       expect(await folderOf("public-doc")).toBe(target.id)
+    })
+  })
+
+  describe("ReconcileAgentActions", () => {
+    const claim = async (minutesAgo: number) => {
+      const action = await propose("alice", "create_folder", {
+        name: `Folder ${minutesAgo}`,
+        parentId: null,
+      })
+      const stored = fx.actionRepo.actions.find((a) => a.id === action.id)
+      if (stored) {
+        stored.status = "running"
+        stored.resolvedAt = new Date(Date.now() - minutesAgo * 60_000)
+      }
+
+      return action
+    }
+
+    it("closes actions running for over 5 minutes as outcome unknown, with an audit row", async () => {
+      const stuck = await claim(6)
+      const recent = await claim(1)
+
+      const { closed } = await new ReconcileAgentActions(fx.actionRepo).execute(
+        {
+          now: new Date(),
+        }
+      )
+
+      expect(closed).toEqual([stuck.id])
+      expect(
+        fx.actionRepo.actions.find((a) => a.id === stuck.id)
+      ).toMatchObject({
+        status: "failed",
+        result: { error: "outcome unknown", outcomeUnknown: true },
+      })
+      expect(
+        fx.actionRepo.actions.find((a) => a.id === recent.id)?.status
+      ).toBe("running")
+      expect(fx.actionRepo.audits).toEqual([
+        expect.objectContaining({
+          actorId: null,
+          action: "agent_action.outcome_unknown",
+          targetId: stuck.id,
+          meta: expect.objectContaining({ approvedBy: "alice" }),
+        }),
+      ])
     })
   })
 })

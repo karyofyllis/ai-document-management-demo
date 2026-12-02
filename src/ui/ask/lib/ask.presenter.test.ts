@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { IConversationView } from "@/domain/ask/entities/conversation.entity"
 import { NOT_FOUND_ANSWER } from "@/domain/ask/lib/build-prompt"
-import { TAskMessage, TCitation } from "@/ui/ask/data/types"
+import { TAgentActionView, TAskMessage, TCitation } from "@/ui/ask/data/types"
 import { AskPresenter } from "@/ui/ask/lib/ask.presenter"
 
 const citation = (n: number): TCitation => ({
@@ -265,6 +265,8 @@ describe("AskPresenter.toConversation", () => {
         status: "failed",
         expiresAt: 1_000,
         failures: [{ name: "Old", error: "You cannot change this folder" }],
+        doneCount: 1,
+        isOutcomeUnknown: false,
       },
     })
     expect(AskPresenter.citedSources(reply)).toEqual([
@@ -304,5 +306,66 @@ describe("AskPresenter.toConversationItem", () => {
       title: "Leave",
       href: "/w/ws-1/ask/c-1",
     })
+  })
+})
+
+describe("AskPresenter.toActionCardState", () => {
+  const action = (overrides: Partial<TAgentActionView>): TAgentActionView => ({
+    id: "a-1",
+    kind: "create_folder",
+    summary: "Create folder “X” in All files",
+    items: [],
+    status: "pending",
+    expiresAt: 10_000,
+    failures: [],
+    doneCount: 0,
+    isOutcomeUnknown: false,
+    ...overrides,
+  })
+
+  it("lets the user answer only while pending and not expired", () => {
+    expect(AskPresenter.toActionCardState(action({}), 5_000)).toEqual({
+      label: "Waiting for your approval",
+      tone: "waiting",
+      canResolve: true,
+    })
+    expect(AskPresenter.toActionCardState(action({}), 10_000)).toMatchObject({
+      tone: "closed",
+      canResolve: false,
+    })
+  })
+
+  it("tells partly done, failed and unknown outcomes apart", () => {
+    const state = (overrides: Partial<TAgentActionView>) =>
+      AskPresenter.toActionCardState(action(overrides), 0).label
+
+    expect(state({ status: "done" })).toBe("Done")
+    expect(state({ status: "failed", doneCount: 2 })).toBe("Partly done")
+    expect(state({ status: "failed" })).toBe("Could not be done")
+    expect(state({ status: "failed", isOutcomeUnknown: true })).toBe(
+      "Outcome unknown, check your files"
+    )
+    expect(state({ status: "rejected" })).toBe("Rejected")
+  })
+
+  it("does not list the unknown outcome as a failed item", () => {
+    const view = AskPresenter.toAgentAction({
+      id: "a-1",
+      workspaceId: "ws-1",
+      userId: "alice",
+      conversationId: "c-1",
+      turnId: "t-1",
+      kind: "create_folder",
+      args: {},
+      summary: { text: "Create folder “X” in All files", items: [] },
+      status: "failed",
+      result: { items: [], error: "outcome unknown", outcomeUnknown: true },
+      expiresAt: new Date(0),
+      resolvedAt: new Date(0),
+      supersededAt: null,
+      createdAt: new Date(0),
+    })
+
+    expect(view).toMatchObject({ isOutcomeUnknown: true, failures: [] })
   })
 })

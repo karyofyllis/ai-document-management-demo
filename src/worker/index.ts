@@ -4,6 +4,7 @@ import {
   ProcessDocument,
   TThumbnailResult,
 } from "@/domain/documents/use-cases/process-document.use-case"
+import { ReconcileAgentActions } from "@/domain/agent/use-cases/reconcile-agent-actions.use-case"
 import { ReconcileDocuments } from "@/domain/documents/use-cases/reconcile-documents.use-case"
 import { env } from "@/core/env"
 import { logger } from "@/core/logger"
@@ -80,7 +81,15 @@ const maintenanceWorker = new Worker(
 
     if (hasChanges) logger.warn(result, "reconciled stuck documents")
 
-    return result
+    const actions = await resolve(ReconcileAgentActions).execute({
+      now: new Date(),
+    })
+
+    if (actions.closed.length > 0) {
+      logger.warn(actions, "closed agent actions with unknown outcome")
+    }
+
+    return { ...result, closedActions: actions.closed }
   },
   { connection }
 )
