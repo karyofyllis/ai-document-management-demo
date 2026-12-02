@@ -1,4 +1,5 @@
 import { ServiceIdentifier } from "inversify"
+import { IAgentActionRepository } from "@/domain/agent/ports/agent-action.repository"
 import { IChatModelGateway } from "@/domain/ask/ports/chat-model.gateway"
 import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
 import { IRetrieverGateway } from "@/domain/ask/ports/retriever.gateway"
@@ -11,6 +12,7 @@ import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
 import { ITextExtractorGateway } from "@/domain/documents/ports/text-extractor.gateway"
 import { IThumbnailGateway } from "@/domain/documents/ports/thumbnail.gateway"
 import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
+import { IAuditLogRepository } from "@/domain/shared/ports/audit-log.repository"
 import {
   IRateLimit,
   IRateLimiterGateway,
@@ -23,6 +25,8 @@ const token = <T>(name: string): ServiceIdentifier<T> => Symbol.for(name)
 
 // DI keys for ports and settings; use cases are keyed by their class
 export const TOKENS = {
+  AgentActionRepository: token<IAgentActionRepository>("AgentActionRepository"),
+  AuditLogRepository: token<IAuditLogRepository>("AuditLogRepository"),
   ChatModelGateway: token<IChatModelGateway>("ChatModelGateway"),
   ConversationRepository: token<IConversationRepository>(
     "ConversationRepository"

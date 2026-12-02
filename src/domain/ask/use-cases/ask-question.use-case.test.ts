@@ -7,6 +7,8 @@ import {
   makeChunk,
   makeConversationId,
 } from "@/domain/ask/testing/fakes"
+import { FakeAgentActionRepository } from "@/domain/agent/testing/fakes"
+import { SearchSources } from "@/domain/ask/lib/search-sources"
 import { AskQuestion } from "@/domain/ask/use-cases/ask-question.use-case"
 import { makeAclFixture } from "@/domain/documents/testing/acl-fixture"
 import {
@@ -34,6 +36,7 @@ describe("AskQuestion", () => {
   let conversationRepo: FakeConversationRepository
   let embeddings: FakeEmbeddingGateway
   let rateLimiter: FakeRateLimiter
+  let actionRepo: FakeAgentActionRepository
   let useCase: AskQuestion
 
   // Each user gets their own chat unless a test says otherwise
@@ -63,13 +66,14 @@ describe("AskQuestion", () => {
     conversationRepo = new FakeConversationRepository()
     embeddings = new FakeEmbeddingGateway()
     rateLimiter = new FakeRateLimiter()
+    actionRepo = new FakeAgentActionRepository()
     useCase = new AskQuestion(
       fixture.allowedDocuments,
-      embeddings,
-      retriever,
+      new SearchSources(embeddings, retriever, usageRepo),
       chatModel,
       usageRepo,
       conversationRepo,
+      actionRepo,
       new FakeTokenizer(),
       rateLimiter,
       { capacity: 40_000, refillPerSec: 50 },
@@ -251,6 +255,32 @@ describe("AskQuestion", () => {
           citations: [{ n: 1, documentId: "public-doc" }],
         },
       ])
+    })
+
+    it("expires the earlier attempt's pending cards when the question is retried", async () => {
+      const conversationId = makeConversationId("chat-bob")
+      await readAll(
+        (await ask("bob", "holiday policy", conversationId)).textStream
+      )
+      const [turn] = conversationRepo.turns
+      const stale = await actionRepo.create({
+        workspaceId: "ws-1",
+        userId: "bob",
+        conversationId,
+        turnId: turn.id,
+        kind: "create_folder",
+        args: { name: "X", parentId: null },
+        summary: { text: "Create folder “X” in All files", items: [] },
+        expiresAt: new Date(Date.now() + 60_000),
+      })
+
+      await readAll(
+        (await ask("bob", "holiday policy", conversationId)).textStream
+      )
+
+      expect(actionRepo.actions.find((a) => a.id === stale.id)?.status).toBe(
+        "expired"
+      )
     })
 
     it("returns 404 for another user's conversation and saves nothing", async () => {

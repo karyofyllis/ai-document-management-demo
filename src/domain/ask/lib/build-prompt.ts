@@ -12,10 +12,10 @@ Rules:
 - Answer in the language of the question. Be concise. Plain text only.`
 
 // Source text must not be able to close its own tag or open a new one
-const escapeText = (text: string) =>
+export const escapeText = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
-const escapeAttribute = (text: string) =>
+export const escapeAttribute = (text: string) =>
   escapeText(text).replaceAll('"', "&quot;")
 
 export const buildAskPrompt = (

@@ -1,4 +1,8 @@
 import {
+  IAuditEntry,
+  IAuditLogRepository,
+} from "@/domain/shared/ports/audit-log.repository"
+import {
   IRateLimitInput,
   IRateLimiterGateway,
 } from "@/domain/shared/ports/rate-limiter.gateway"
@@ -29,5 +33,13 @@ export class FakeRateLimiter implements IRateLimiterGateway {
       list.filter((i) => i.key === key).reduce((total, i) => total + i.cost, 0)
 
     return sum(this.takes) + sum(this.adjustments)
+  }
+}
+
+export class FakeAuditLog implements IAuditLogRepository {
+  entries: IAuditEntry[] = []
+
+  async record(entry: IAuditEntry) {
+    this.entries.push(entry)
   }
 }

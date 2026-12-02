@@ -5,25 +5,21 @@ import {
   toConversationTitle,
   TTurnStatus,
 } from "@/domain/ask/entities/conversation.entity"
-import { ICitation, toCitation } from "@/domain/ask/entities/source.entity"
+import { ICitation } from "@/domain/ask/entities/source.entity"
 import {
   ASK_INSTRUCTIONS,
   buildAskPrompt,
   NOT_FOUND_ANSWER,
 } from "@/domain/ask/lib/build-prompt"
-import { fuseRankings } from "@/domain/ask/lib/reciprocal-rank-fusion"
+import { SearchSources } from "@/domain/ask/lib/search-sources"
+import { TurnCitations } from "@/domain/ask/lib/turn-citations"
 import {
   IChatModelGateway,
   IChatStream,
 } from "@/domain/ask/ports/chat-model.gateway"
 import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
-import { IRetrieverGateway } from "@/domain/ask/ports/retriever.gateway"
+import { IAgentActionRepository } from "@/domain/agent/ports/agent-action.repository"
 import { IReaderScope } from "@/domain/documents/entities/document-access.entity"
-import {
-  EmbeddingFailedError,
-  IEmbeddingGateway,
-  IEmbeddingUsage,
-} from "@/domain/documents/ports/embedding.gateway"
 import { ILlmUsageRepository } from "@/domain/documents/ports/llm-usage.repository"
 import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
@@ -37,9 +33,7 @@ import { TOKENS } from "@/domain/shared/tokens"
 
 export const ASK_QUESTION_MAX_LENGTH = 2000
 
-const CANDIDATES_PER_SEARCH = 20
 const SOURCES_LIMIT = 8
-const RRF_K = 60
 
 // Every agent step sends the whole context again, so the rate limit reserves for all of them
 export const MAX_AGENT_STEPS = 6
@@ -85,16 +79,15 @@ export class AskQuestion {
   constructor(
     @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
-    @inject(TOKENS.EmbeddingGateway)
-    private readonly embeddings: IEmbeddingGateway,
-    @inject(TOKENS.RetrieverGateway)
-    private readonly retriever: IRetrieverGateway,
+    @inject(SearchSources) private readonly searchSources: SearchSources,
     @inject(TOKENS.ChatModelGateway)
     private readonly chatModel: IChatModelGateway,
     @inject(TOKENS.LlmUsageRepository)
     private readonly usageRepo: ILlmUsageRepository,
     @inject(TOKENS.ConversationRepository)
     private readonly conversationRepo: IConversationRepository,
+    @inject(TOKENS.AgentActionRepository)
+    private readonly actionRepo: IAgentActionRepository,
     @inject(TOKENS.Tokenizer) private readonly tokenizer: ITokenizer,
     @inject(TOKENS.RateLimiterGateway)
     private readonly rateLimiter: IRateLimiterGateway,
@@ -140,22 +133,25 @@ export class AskQuestion {
       limit: this.rateLimit,
     })
 
+    let turnId: string
     try {
       await this.ensureConversation(scope, input.conversationId, trimmed)
+      turnId = await this.conversationRepo.startTurn({
+        workspaceId,
+        conversationId: input.conversationId,
+        clientMessageId: input.messageId,
+        question: trimmed,
+      })
     } catch (error) {
       await this.release(reservation)
       throw error
     }
 
-    const turnId = await this.conversationRepo.startTurn({
-      workspaceId,
-      conversationId: input.conversationId,
-      clientMessageId: input.messageId,
-      question: trimmed,
-    })
-
     // Nothing streams yet: a failure here must not leave the turn "answering"
     try {
+      // Asked again with the same message: the earlier attempt's cards can no longer be approved
+      await this.actionRepo.expirePendingForTurn(workspaceId, turnId)
+
       return await this.answer(
         { scope, turnId, citations: [], reservation },
         trimmed,
@@ -178,21 +174,12 @@ export class AskQuestion {
     abortSignal?: AbortSignal
   ): Promise<IAskAnswer> {
     const { scope, turnId, reservation } = turn
-    const embedded = await this.embed(scope, question, abortSignal)
-
-    // Both searches filter by the reader's ACL inside the query
-    const [byVector, byText] = await Promise.all([
-      this.retriever.vectorSearch(
-        scope,
-        embedded.embeddings[0],
-        CANDIDATES_PER_SEARCH
-      ),
-      this.retriever.textSearch(scope, question, CANDIDATES_PER_SEARCH),
-    ])
-    const sources = fuseRankings([byVector, byText], {
-      k: RRF_K,
-      limit: SOURCES_LIMIT,
-    })
+    const sources = await this.searchSources.search(
+      scope,
+      question,
+      SOURCES_LIMIT,
+      abortSignal
+    )
 
     if (sources.length === 0) {
       await this.finishTurn(scope, turnId, {
@@ -208,7 +195,7 @@ export class AskQuestion {
     // Stopped while searching: do not start (and pay for) the answer
     abortSignal?.throwIfAborted()
 
-    const citations = sources.map((s, index) => toCitation(s, index + 1))
+    const citations = new TurnCitations().add(sources)
 
     const prompt = buildAskPrompt(question, sources)
 
@@ -232,36 +219,6 @@ export class AskQuestion {
     return {
       citations,
       textStream: this.saveAfter(chat, { ...turn, citations }, abortSignal),
-    }
-  }
-
-  private async embed(
-    scope: IReaderScope,
-    question: string,
-    abortSignal?: AbortSignal
-  ) {
-    const recordUsage = async (usage: IEmbeddingUsage) => {
-      await this.recordUsage({
-        workspaceId: scope.workspaceId,
-        userId: scope.userId,
-        kind: "embed",
-        model: usage.model,
-        inputTokens: usage.inputTokens,
-        outputTokens: 0,
-        costUsd: usage.costUsd,
-        latencyMs: usage.latencyMs,
-      })
-    }
-
-    try {
-      const embedded = await this.embeddings.embed([question], { abortSignal })
-
-      await recordUsage(embedded)
-
-      return embedded
-    } catch (error) {
-      if (error instanceof EmbeddingFailedError) await recordUsage(error.usage)
-      throw error
     }
   }
 

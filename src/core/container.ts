@@ -1,9 +1,11 @@
 import { Container, Newable } from "inversify"
 import { env } from "@/core/env"
 import { TOKENS } from "@/domain/shared/tokens"
+import { DrizzleAgentActionRepository } from "@/infrastructure/agent/drizzle-agent-action.repository.impl"
 import { AiSdkChatModelGateway } from "@/infrastructure/ai/ai-sdk-chat-model.gateway.impl"
 import { OpenAiEmbeddingGateway } from "@/infrastructure/ai/openai-embedding.gateway.impl"
 import { TiktokenTokenizer } from "@/infrastructure/ai/tiktoken-tokenizer.impl"
+import { DrizzleAuditLogRepository } from "@/infrastructure/audit/drizzle-audit-log.repository.impl"
 import { DrizzleConversationRepository } from "@/infrastructure/ask/drizzle-conversation.repository.impl"
 import { DrizzleRetrieverGateway } from "@/infrastructure/ask/drizzle-retriever.gateway.impl"
 import { db } from "@/infrastructure/db/client"
@@ -78,6 +80,8 @@ const createContainer = () => {
     .bind(TOKENS.ConversationRepository)
     .to(DrizzleConversationRepository)
   container.bind(TOKENS.LlmUsageRepository).to(DrizzleLlmUsageRepository)
+  container.bind(TOKENS.AgentActionRepository).to(DrizzleAgentActionRepository)
+  container.bind(TOKENS.AuditLogRepository).to(DrizzleAuditLogRepository)
   container.bind(TOKENS.UsageReportRepository).to(DrizzleUsageReportRepository)
   container.bind(TOKENS.StorageGateway).to(R2StorageGateway)
   container.bind(TOKENS.RateLimiterGateway).to(RedisRateLimiterGateway)
