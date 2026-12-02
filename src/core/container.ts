@@ -11,6 +11,7 @@ import { DrizzleDocumentRepository } from "@/infrastructure/documents/drizzle-do
 import { DrizzleFolderRepository } from "@/infrastructure/documents/drizzle-folder.repository.impl"
 import { TikaTextExtractorGateway } from "@/infrastructure/extraction/tika-text-extractor.gateway.impl"
 import { BullMqDocumentQueueGateway } from "@/infrastructure/queue/bullmq-document-queue.gateway.impl"
+import { RedisRateLimiterGateway } from "@/infrastructure/redis/redis-rate-limiter.gateway.impl"
 import { R2StorageGateway } from "@/infrastructure/storage/r2-storage.gateway.impl"
 import { CanvasThumbnailGateway } from "@/infrastructure/thumbnails/canvas-thumbnail.gateway.impl"
 import { INFRA_TOKENS } from "@/infrastructure/tokens"
@@ -53,6 +54,17 @@ const createContainer = () => {
     .bind(INFRA_TOKENS.JobMaxAttempts)
     .toConstantValue(env.JOB_MAX_ATTEMPTS)
   container.bind(TOKENS.UploadMaxBytes).toConstantValue(env.UPLOAD_MAX_BYTES)
+  container.bind(TOKENS.UploadRateLimit).toConstantValue({
+    capacity: env.RATE_UPLOAD_CAPACITY,
+    refillPerSec: env.RATE_UPLOAD_REFILL_PER_SEC,
+  })
+  container.bind(TOKENS.AskRateLimit).toConstantValue({
+    capacity: env.RATE_ASK_TOKENS_CAPACITY,
+    refillPerSec: env.RATE_ASK_TOKENS_REFILL_PER_SEC,
+  })
+  container
+    .bind(TOKENS.ChatMaxOutputTokens)
+    .toConstantValue(env.CHAT_MAX_TOKENS)
   container
     .bind(TOKENS.ReconcileStuckAfterMinutes)
     .toConstantValue(env.RECONCILE_STUCK_AFTER_MINUTES)
@@ -66,10 +78,9 @@ const createContainer = () => {
     .bind(TOKENS.ConversationRepository)
     .to(DrizzleConversationRepository)
   container.bind(TOKENS.LlmUsageRepository).to(DrizzleLlmUsageRepository)
-  container
-    .bind(TOKENS.UsageReportRepository)
-    .to(DrizzleUsageReportRepository)
+  container.bind(TOKENS.UsageReportRepository).to(DrizzleUsageReportRepository)
   container.bind(TOKENS.StorageGateway).to(R2StorageGateway)
+  container.bind(TOKENS.RateLimiterGateway).to(RedisRateLimiterGateway)
   container.bind(TOKENS.DocumentQueueGateway).to(BullMqDocumentQueueGateway)
   container.bind(TOKENS.ThumbnailGateway).to(CanvasThumbnailGateway)
   container.bind(TOKENS.TextExtractorGateway).to(TikaTextExtractorGateway)

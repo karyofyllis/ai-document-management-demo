@@ -13,6 +13,11 @@ import {
 } from "@/domain/documents/ports/storage.gateway"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { inject, injectable } from "@/domain/shared/di"
+import {
+  IRateLimit,
+  IRateLimiterGateway,
+} from "@/domain/shared/ports/rate-limiter.gateway"
+import { rateLimitKey, takeOrThrow } from "@/domain/shared/rate-limit"
 import { TOKENS } from "@/domain/shared/tokens"
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
@@ -49,7 +54,10 @@ export class RequestUpload {
     @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
     @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway,
-    @inject(TOKENS.UploadMaxBytes) private readonly maxBytes: number
+    @inject(TOKENS.UploadMaxBytes) private readonly maxBytes: number,
+    @inject(TOKENS.RateLimiterGateway)
+    private readonly rateLimiter: IRateLimiterGateway,
+    @inject(TOKENS.UploadRateLimit) private readonly rateLimit: IRateLimit
   ) {}
 
   async execute({
@@ -62,6 +70,12 @@ export class RequestUpload {
       actor,
       workspaceId,
       minRole: "member",
+    })
+
+    await takeOrThrow(this.rateLimiter, {
+      key: rateLimitKey("upload", actor.id),
+      cost: 1,
+      limit: this.rateLimit,
     })
 
     const sha256 = request.sha256.toLowerCase()

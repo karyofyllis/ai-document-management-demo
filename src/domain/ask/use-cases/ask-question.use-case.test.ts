@@ -13,7 +13,10 @@ import {
   FakeDocumentRepository,
   FakeEmbeddingGateway,
   FakeLlmUsageRepository,
+  FakeTokenizer,
 } from "@/domain/documents/testing/fakes"
+import { AppError } from "@/domain/shared/app-error"
+import { FakeRateLimiter } from "@/domain/shared/testing/fakes"
 import { makeActor } from "@/domain/workspaces/testing/fakes"
 
 const readAll = async (stream: AsyncIterable<string>) => {
@@ -30,6 +33,7 @@ describe("AskQuestion", () => {
   let usageRepo: FakeLlmUsageRepository
   let conversationRepo: FakeConversationRepository
   let embeddings: FakeEmbeddingGateway
+  let rateLimiter: FakeRateLimiter
   let useCase: AskQuestion
 
   // Each user gets their own chat unless a test says otherwise
@@ -58,13 +62,18 @@ describe("AskQuestion", () => {
     usageRepo = new FakeLlmUsageRepository()
     conversationRepo = new FakeConversationRepository()
     embeddings = new FakeEmbeddingGateway()
+    rateLimiter = new FakeRateLimiter()
     useCase = new AskQuestion(
       fixture.allowedDocuments,
       embeddings,
       retriever,
       chatModel,
       usageRepo,
-      conversationRepo
+      conversationRepo,
+      new FakeTokenizer(),
+      rateLimiter,
+      { capacity: 40_000, refillPerSec: 50 },
+      800
     )
 
     retriever.chunks = [
@@ -162,6 +171,62 @@ describe("AskQuestion", () => {
     }
 
     expect(usageRepo.rows.map((r) => r.kind)).toEqual(["embed", "chat"])
+  })
+
+  describe("rate limit", () => {
+    const key = "rate:ask:bob"
+
+    it("reserves for every agent step, then keeps only what was used", async () => {
+      const answer = await ask("bob", "holiday policy")
+
+      expect(rateLimiter.takes[0]).toMatchObject({ key })
+      // (prompt words + 800 output) x 6 steps, more than the first estimate
+      expect(rateLimiter.takes[0].cost).toBeGreaterThanOrEqual(800 * 6)
+      expect(rateLimiter.adjustments[0].cost).toBeGreaterThan(0)
+
+      await readAll(answer.textStream)
+
+      // The fake model used 100 input + 20 output tokens
+      expect(rateLimiter.balance(key)).toBe(120)
+    })
+
+    it("gives the whole reservation back when no model is called", async () => {
+      retriever.chunks = []
+
+      const answer = await ask("bob", "anything")
+      await readAll(answer.textStream)
+
+      expect(rateLimiter.balance(key)).toBe(0)
+    })
+
+    it("returns 429 before saving a turn or paying for embeddings", async () => {
+      rateLimiter.retryAfterSeconds = 12
+
+      const result = ask("bob", "holiday policy")
+
+      await expect(result).rejects.toMatchObject({
+        code: "RATE_LIMITED",
+        status: 429,
+        retryAfterSeconds: 12,
+      })
+      await expect(result).rejects.toBeInstanceOf(AppError)
+      expect(conversationRepo.turns).toHaveLength(0)
+      expect(embeddings.calls).toBe(0)
+    })
+
+    it("gives the reservation back when the conversation is not the user's", async () => {
+      const conversationId = makeConversationId("alice-chat")
+      await readAll(
+        (await ask("alice", "holiday policy", conversationId)).textStream
+      )
+
+      await expect(ask("bob", "holiday", conversationId)).rejects.toMatchObject(
+        {
+          status: 404,
+        }
+      )
+      expect(rateLimiter.balance(key)).toBe(0)
+    })
   })
 
   describe("conversation history", () => {

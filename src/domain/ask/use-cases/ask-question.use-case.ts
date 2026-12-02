@@ -25,8 +25,14 @@ import {
   IEmbeddingUsage,
 } from "@/domain/documents/ports/embedding.gateway"
 import { ILlmUsageRepository } from "@/domain/documents/ports/llm-usage.repository"
+import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { inject, injectable } from "@/domain/shared/di"
+import {
+  IRateLimit,
+  IRateLimiterGateway,
+} from "@/domain/shared/ports/rate-limiter.gateway"
+import { rateLimitKey, takeOrThrow } from "@/domain/shared/rate-limit"
 import { TOKENS } from "@/domain/shared/tokens"
 
 export const ASK_QUESTION_MAX_LENGTH = 2000
@@ -35,6 +41,9 @@ const CANDIDATES_PER_SEARCH = 20
 const SOURCES_LIMIT = 8
 const RRF_K = 60
 
+// Every agent step sends the whole context again, so the rate limit reserves for all of them
+export const MAX_AGENT_STEPS = 6
+
 export interface IAskInput {
   conversationId: string
   // The chat client's message id: asking again with it overwrites the same turn
@@ -42,10 +51,17 @@ export interface IAskInput {
   question: string
 }
 
+// Tokens held in the ask bucket for this turn, corrected once the real usage is known
+interface IReservation {
+  key: string
+  tokens: number
+}
+
 interface ITurnRef {
   scope: IReaderScope
   turnId: string
   citations: ICitation[]
+  reservation: IReservation
 }
 
 export interface IAskAnswer {
@@ -78,7 +94,13 @@ export class AskQuestion {
     @inject(TOKENS.LlmUsageRepository)
     private readonly usageRepo: ILlmUsageRepository,
     @inject(TOKENS.ConversationRepository)
-    private readonly conversationRepo: IConversationRepository
+    private readonly conversationRepo: IConversationRepository,
+    @inject(TOKENS.Tokenizer) private readonly tokenizer: ITokenizer,
+    @inject(TOKENS.RateLimiterGateway)
+    private readonly rateLimiter: IRateLimiterGateway,
+    @inject(TOKENS.AskRateLimit) private readonly rateLimit: IRateLimit,
+    @inject(TOKENS.ChatMaxOutputTokens)
+    private readonly maxOutputTokens: number
   ) {}
 
   async execute({
@@ -106,7 +128,25 @@ export class AskQuestion {
       )
     }
 
-    await this.ensureConversation(scope, input.conversationId, trimmed)
+    // Checked before anything is saved or paid for; topped up once the prompt is built
+    const reservation: IReservation = {
+      key: rateLimitKey("ask", actor.id),
+      tokens: this.tokensFor(trimmed),
+    }
+
+    await takeOrThrow(this.rateLimiter, {
+      key: reservation.key,
+      cost: reservation.tokens,
+      limit: this.rateLimit,
+    })
+
+    try {
+      await this.ensureConversation(scope, input.conversationId, trimmed)
+    } catch (error) {
+      await this.release(reservation)
+      throw error
+    }
+
     const turnId = await this.conversationRepo.startTurn({
       workspaceId,
       conversationId: input.conversationId,
@@ -116,23 +156,28 @@ export class AskQuestion {
 
     // Nothing streams yet: a failure here must not leave the turn "answering"
     try {
-      return await this.answer(scope, turnId, trimmed, abortSignal)
+      return await this.answer(
+        { scope, turnId, citations: [], reservation },
+        trimmed,
+        abortSignal
+      )
     } catch (error) {
       await this.finishTurn(scope, turnId, {
         answer: "",
         citations: [],
         status: abortSignal?.aborted ? "stopped" : "failed",
       })
+      await this.release(reservation)
       throw error
     }
   }
 
   private async answer(
-    scope: IReaderScope,
-    turnId: string,
+    turn: ITurnRef,
     question: string,
     abortSignal?: AbortSignal
   ): Promise<IAskAnswer> {
+    const { scope, turnId, reservation } = turn
     const embedded = await this.embed(scope, question, abortSignal)
 
     // Both searches filter by the reader's ACL inside the query
@@ -155,6 +200,7 @@ export class AskQuestion {
         citations: [],
         status: "complete",
       })
+      await this.release(reservation)
 
       return { citations: [], textStream: single(NOT_FOUND_ANSWER) }
     }
@@ -164,19 +210,28 @@ export class AskQuestion {
 
     const citations = sources.map((s, index) => toCitation(s, index + 1))
 
+    const prompt = buildAskPrompt(question, sources)
+
+    // Sources made the prompt longer than the first estimate: hold the difference too
+    const extra = this.tokensFor(prompt) - reservation.tokens
+    if (extra > 0) {
+      await this.rateLimiter.adjust({
+        key: reservation.key,
+        cost: extra,
+        limit: this.rateLimit,
+      })
+      reservation.tokens += extra
+    }
+
     const chat = this.chatModel.stream({
       instructions: ASK_INSTRUCTIONS,
-      prompt: buildAskPrompt(question, sources),
+      prompt,
       abortSignal,
     })
 
     return {
       citations,
-      textStream: this.saveAfter(
-        chat,
-        { scope, turnId, citations },
-        abortSignal
-      ),
+      textStream: this.saveAfter(chat, { ...turn, citations }, abortSignal),
     }
   }
 
@@ -242,7 +297,7 @@ export class AskQuestion {
     turn: ITurnRef,
     abortSignal?: AbortSignal
   ) {
-    const { scope, turnId, citations } = turn
+    const { scope, turnId, citations, reservation } = turn
     let answer = ""
     let status: TTurnStatus = "stopped"
 
@@ -268,8 +323,30 @@ export class AskQuestion {
           kind: "chat",
           ...usage,
         })
+
+        // Give back what the turn did not use; without usage the reservation stays
+        const used = usage.inputTokens + usage.outputTokens
+        await this.rateLimiter.adjust({
+          key: reservation.key,
+          cost: used - reservation.tokens,
+          limit: this.rateLimit,
+        })
       }
     }
+  }
+
+  private tokensFor(prompt: string) {
+    const input = this.tokenizer.count(`${ASK_INSTRUCTIONS}\n${prompt}`)
+
+    return (input + this.maxOutputTokens) * MAX_AGENT_STEPS
+  }
+
+  private async release(reservation: IReservation) {
+    await this.rateLimiter.adjust({
+      key: reservation.key,
+      cost: -reservation.tokens,
+      limit: this.rateLimit,
+    })
   }
 
   // The answer was already streamed: a failed save must not turn it into an error

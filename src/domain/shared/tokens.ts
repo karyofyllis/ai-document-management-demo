@@ -11,6 +11,10 @@ import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
 import { ITextExtractorGateway } from "@/domain/documents/ports/text-extractor.gateway"
 import { IThumbnailGateway } from "@/domain/documents/ports/thumbnail.gateway"
 import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
+import {
+  IRateLimit,
+  IRateLimiterGateway,
+} from "@/domain/shared/ports/rate-limiter.gateway"
 import { IUsageReportRepository } from "@/domain/usage/ports/usage-report.repository"
 import { IInvitationRepository } from "@/domain/workspaces/ports/invitation.repository"
 import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
@@ -29,15 +33,17 @@ export const TOKENS = {
   EmbeddingGateway: token<IEmbeddingGateway>("EmbeddingGateway"),
   FolderRepository: token<IFolderRepository>("FolderRepository"),
   LlmUsageRepository: token<ILlmUsageRepository>("LlmUsageRepository"),
+  RateLimiterGateway: token<IRateLimiterGateway>("RateLimiterGateway"),
   StorageGateway: token<IStorageGateway>("StorageGateway"),
   TextExtractorGateway: token<ITextExtractorGateway>("TextExtractorGateway"),
   ThumbnailGateway: token<IThumbnailGateway>("ThumbnailGateway"),
   Tokenizer: token<ITokenizer>("Tokenizer"),
-  UsageReportRepository: token<IUsageReportRepository>(
-    "UsageReportRepository"
-  ),
+  UsageReportRepository: token<IUsageReportRepository>("UsageReportRepository"),
   InvitationRepository: token<IInvitationRepository>("InvitationRepository"),
   WorkspaceRepository: token<IWorkspaceRepository>("WorkspaceRepository"),
   UploadMaxBytes: token<number>("UploadMaxBytes"),
+  UploadRateLimit: token<IRateLimit>("UploadRateLimit"),
+  AskRateLimit: token<IRateLimit>("AskRateLimit"),
+  ChatMaxOutputTokens: token<number>("ChatMaxOutputTokens"),
   ReconcileStuckAfterMinutes: token<number>("ReconcileStuckAfterMinutes"),
 }

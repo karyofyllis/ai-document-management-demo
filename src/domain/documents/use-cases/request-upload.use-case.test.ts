@@ -14,6 +14,8 @@ import {
   makeActor,
 } from "@/domain/workspaces/testing/fakes"
 import { FolderAccess } from "@/domain/documents/lib/folder-access"
+import { AppError } from "@/domain/shared/app-error"
+import { FakeRateLimiter } from "@/domain/shared/testing/fakes"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
 
@@ -31,6 +33,7 @@ const pdf = (overrides?: Partial<IRequestUploadRequest>) => ({
 describe("RequestUpload", () => {
   let repo: FakeDocumentRepository
   let storage: FakeStorageGateway
+  let rateLimiter: FakeRateLimiter
   let useCase: RequestUpload
 
   beforeEach(() => {
@@ -38,18 +41,71 @@ describe("RequestUpload", () => {
 
     repo = new FakeDocumentRepository()
     storage = new FakeStorageGateway()
+    rateLimiter = new FakeRateLimiter()
     useCase = new RequestUpload(
       new AllowedDocuments(new RequireMember(workspaceRepo)),
       new FolderAccess(new FakeFolderRepository(repo)),
       repo,
       storage,
-      MAX_BYTES
+      MAX_BYTES,
+      rateLimiter,
+      { capacity: 10, refillPerSec: 0.17 }
     )
 
     workspaceRepo.addMember("ws-1", "member", "member")
     workspaceRepo.addMember("ws-1", "viewer", "viewer")
     workspaceRepo.addMember("ws-1", "other", "member")
     workspaceRepo.addMember("ws-2", "member", "member")
+  })
+
+  describe("rate limit", () => {
+    it("takes one upload token per request from the user's bucket", async () => {
+      await useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-1",
+        request: pdf(),
+        idempotencyKey: "key-1",
+      })
+
+      expect(rateLimiter.takes).toEqual([
+        {
+          key: "rate:upload:member",
+          cost: 1,
+          limit: { capacity: 10, refillPerSec: 0.17 },
+        },
+      ])
+    })
+
+    it("returns 429 with Retry-After and creates nothing", async () => {
+      rateLimiter.retryAfterSeconds = 4.5
+
+      const result = useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-1",
+        request: pdf(),
+        idempotencyKey: "key-1",
+      })
+
+      await expect(result).rejects.toMatchObject({
+        code: "RATE_LIMITED",
+        status: 429,
+        retryAfterSeconds: 4.5,
+      })
+      await expect(result).rejects.toBeInstanceOf(AppError)
+      expect(storage.uploadUrls).toHaveLength(0)
+    })
+
+    it("answers 404 to a non-member before touching the limit", async () => {
+      const result = useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-3",
+        request: pdf(),
+        idempotencyKey: "key-1",
+      })
+
+      await expect(result).rejects.toMatchObject({ status: 404 })
+      expect(rateLimiter.takes).toHaveLength(0)
+    })
   })
 
   it("creates a document and returns an upload URL", async () => {
