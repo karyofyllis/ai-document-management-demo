@@ -12,6 +12,7 @@ import {
 import { folderPath } from "@/domain/agent/lib/folder-path"
 import { ProposeAction } from "@/domain/agent/use-cases/propose-action.use-case"
 import { escapeAttribute, escapeText } from "@/domain/ask/lib/build-prompt"
+import { IAgentTool } from "@/domain/ask/ports/chat-model.gateway"
 import { SearchSources } from "@/domain/ask/lib/search-sources"
 import { TurnCitations } from "@/domain/ask/lib/turn-citations"
 import { IReaderScope } from "@/domain/documents/entities/document-access.entity"
@@ -22,16 +23,6 @@ import { inject, injectable } from "@/domain/shared/di"
 
 const SEARCH_LIMIT = 5
 const LIST_LIMIT = 100
-
-export interface IAgentTool<TInput = unknown> {
-  name: string
-  description: string
-  inputSchema: z.ZodType<TInput>
-  // Read tools run on their own; propose tools only store a suggestion for the user to approve
-  kind: "read" | "propose"
-  // Text for the model; anything taken from documents is escaped data
-  execute(input: TInput): Promise<string>
-}
 
 // Everything a tool may act with comes from the session, never from the model's arguments
 export interface IAgentToolContext {

@@ -1,3 +1,4 @@
+import { IAgentAction } from "@/domain/agent/entities/agent-action.entity"
 import { isUuid } from "@/domain/shared/ids"
 import { ICitation } from "@/domain/ask/entities/source.entity"
 
@@ -41,6 +42,8 @@ export interface IConversationTurnView extends Omit<
   "citations"
 > {
   citations: TStoredCitation[]
+  // Suggested changes of the turn's latest attempt, oldest first
+  actions: IAgentAction[]
 }
 
 export interface IConversationView extends IConversation {

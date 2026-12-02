@@ -49,8 +49,32 @@ export async function POST(
         })
         writer.write({ type: "text-start", id: textId })
 
-        for await (const delta of answer.textStream) {
-          writer.write({ type: "text-delta", id: textId, delta })
+        // Parts with the same id replace each other: the source list grows, a card appears once
+        for await (const event of answer.events) {
+          if (event.type === "text") {
+            writer.write({ type: "text-delta", id: textId, delta: event.text })
+          }
+          if (event.type === "citations") {
+            writer.write({
+              type: "data-citations",
+              id: "citations",
+              data: event.citations.map(AskPresenter.toCitation),
+            })
+          }
+          if (event.type === "action") {
+            writer.write({
+              type: "data-action",
+              id: event.action.id,
+              data: AskPresenter.toAgentAction(event.action),
+            })
+          }
+          if (event.type === "tool") {
+            writer.write({
+              type: "data-activity",
+              id: "activity",
+              data: AskPresenter.toActivity(event.toolName),
+            })
+          }
         }
 
         writer.write({ type: "text-end", id: textId })

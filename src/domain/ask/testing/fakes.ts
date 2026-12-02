@@ -4,8 +4,9 @@ import {
 } from "@/domain/ask/entities/conversation.entity"
 import { IRetrievedChunk } from "@/domain/ask/entities/source.entity"
 import {
+  IAgentStreamInput,
   IChatModelGateway,
-  IChatStreamInput,
+  TAgentEvent,
 } from "@/domain/ask/ports/chat-model.gateway"
 import {
   IConversationRepository,
@@ -73,26 +74,50 @@ export class FakeRetriever implements IRetrieverGateway {
   }
 }
 
+export interface IFakeToolCall {
+  toolName: string
+  input: unknown
+}
+
+// Plays a scripted model: calls toolCalls with the real tools, then streams answer
 export class FakeChatModel implements IChatModelGateway {
-  calls: IChatStreamInput[] = []
+  calls: IAgentStreamInput[] = []
   answer = ["The answer ", "is 42 [1]."]
+  toolCalls: IFakeToolCall[] = []
+  // What each tool call returned, in order: what the model would have read
+  toolOutputs: string[] = []
   failAfterFirstPart = false
 
-  stream(input: IChatStreamInput) {
+  streamAgent(input: IAgentStreamInput) {
     this.calls.push(input)
 
     const parts = this.answer
+    const toolCalls = this.toolCalls
+    const toolOutputs = this.toolOutputs
     const shouldFail = this.failAfterFirstPart
 
-    async function* textStream() {
-      yield parts[0]
+    async function* events(): AsyncGenerator<TAgentEvent> {
+      for (const { toolName, input: args } of toolCalls) {
+        const tool = input.tools.find((t) => t.name === toolName)
+        if (!tool) throw new Error(`No tool ${toolName}`)
+
+        yield { type: "tool-call", toolName }
+        try {
+          toolOutputs.push(await tool.execute(tool.inputSchema.parse(args)))
+          yield { type: "tool-result", toolName }
+        } catch (error) {
+          yield { type: "tool-error", toolName, error }
+        }
+      }
+
+      yield { type: "text-delta", text: parts[0] }
       if (shouldFail) throw new Error("model down")
 
-      yield* parts.slice(1)
+      for (const text of parts.slice(1)) yield { type: "text-delta", text }
     }
 
     return {
-      textStream: textStream(),
+      events: events(),
       usage: Promise.resolve({
         model: "fake-chat",
         inputTokens: 100,

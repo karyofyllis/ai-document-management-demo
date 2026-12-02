@@ -7,6 +7,7 @@ import {
 import { DeleteConversation } from "@/domain/ask/use-cases/delete-conversation.use-case"
 import { GetConversation } from "@/domain/ask/use-cases/get-conversation.use-case"
 import { ListConversations } from "@/domain/ask/use-cases/list-conversations.use-case"
+import { FakeAgentActionRepository } from "@/domain/agent/testing/fakes"
 import { makeAclFixture } from "@/domain/documents/testing/acl-fixture"
 import { FakeDocumentRepository } from "@/domain/documents/testing/fakes"
 import { makeActor } from "@/domain/workspaces/testing/fakes"
@@ -28,6 +29,8 @@ describe("conversations", () => {
   let list: ListConversations
   let get: GetConversation
   let remove: DeleteConversation
+  let actionRepo: FakeAgentActionRepository
+  let bobTurnId: string
 
   const addConversation = async (id: string, userId: string) => {
     await repo.create({ id, workspaceId: "ws-1", userId, title: id })
@@ -39,19 +42,25 @@ describe("conversations", () => {
     documentRepo = fixture.repo
     repo = new FakeConversationRepository()
     list = new ListConversations(fixture.allowedDocuments, repo)
-    get = new GetConversation(fixture.allowedDocuments, repo, documentRepo)
+    actionRepo = new FakeAgentActionRepository()
+    get = new GetConversation(
+      fixture.allowedDocuments,
+      repo,
+      documentRepo,
+      actionRepo
+    )
     remove = new DeleteConversation(fixture.allowedDocuments, repo)
 
     await addConversation(BOB_CHAT, "bob")
     await addConversation(ALICE_CHAT, "alice")
 
-    const turnId = await repo.startTurn({
+    bobTurnId = await repo.startTurn({
       workspaceId: "ws-1",
       conversationId: BOB_CHAT,
       clientMessageId: "m-1",
       question: "What is the budget?",
     })
-    await repo.finishTurn("ws-1", turnId, {
+    await repo.finishTurn("ws-1", bobTurnId, {
       answer: "Holidays [1], budget [2].",
       citations: [citation(1, "public-doc"), citation(2, "secret-doc")],
       status: "complete",
@@ -92,6 +101,34 @@ describe("conversations", () => {
     expect(conversation.turns[0].citations).toEqual([
       { ...citation(1, "public-doc"), available: true },
       { ...citation(2, "secret-doc"), available: true },
+    ])
+  })
+
+  it("returns each turn's cards, without those of an earlier attempt", async () => {
+    const card = (text: string) =>
+      actionRepo.create({
+        workspaceId: "ws-1",
+        userId: "bob",
+        conversationId: BOB_CHAT,
+        turnId: bobTurnId,
+        kind: "create_folder",
+        args: { name: text, parentId: null },
+        summary: { text, items: [] },
+        expiresAt: new Date(Date.now() + 60_000),
+      })
+
+    await card("First attempt")
+    await actionRepo.supersedeTurn("ws-1", bobTurnId)
+    await card("Second attempt")
+
+    const conversation = await get.execute({
+      actor: makeActor("bob"),
+      workspaceId: "ws-1",
+      id: BOB_CHAT,
+    })
+
+    expect(conversation.turns[0].actions.map((a) => a.summary.text)).toEqual([
+      "Second attempt",
     ])
   })
 

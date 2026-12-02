@@ -5,6 +5,7 @@ import {
   isConversationId,
   toStoredCitations,
 } from "@/domain/ask/entities/conversation.entity"
+import { IAgentActionRepository } from "@/domain/agent/ports/agent-action.repository"
 import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
@@ -25,7 +26,9 @@ export class GetConversation {
     @inject(TOKENS.ConversationRepository)
     private readonly repo: IConversationRepository,
     @inject(TOKENS.DocumentRepository)
-    private readonly documentRepo: IDocumentRepository
+    private readonly documentRepo: IDocumentRepository,
+    @inject(TOKENS.AgentActionRepository)
+    private readonly actionRepo: IAgentActionRepository
   ) {}
 
   async execute({
@@ -51,7 +54,10 @@ export class GetConversation {
       throw new AppError("NOT_FOUND", 404, "Conversation not found")
     }
 
-    const turns = await this.repo.findTurns(scope.workspaceId, id)
+    const [turns, actions] = await Promise.all([
+      this.repo.findTurns(scope.workspaceId, id),
+      this.actionRepo.listForConversation(scope.workspaceId, id),
+    ])
 
     // Access may have changed since the answer was written
     const citedIds = [
@@ -68,6 +74,7 @@ export class GetConversation {
       turns: turns.map((t) => ({
         ...t,
         citations: toStoredCitations(t.citations, readableIds),
+        actions: actions.filter((a) => a.turnId === t.id),
       })),
     }
   }

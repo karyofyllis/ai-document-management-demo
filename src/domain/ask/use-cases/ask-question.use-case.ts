@@ -6,16 +6,14 @@ import {
   TTurnStatus,
 } from "@/domain/ask/entities/conversation.entity"
 import { ICitation } from "@/domain/ask/entities/source.entity"
-import {
-  ASK_INSTRUCTIONS,
-  buildAskPrompt,
-  NOT_FOUND_ANSWER,
-} from "@/domain/ask/lib/build-prompt"
+import { IAgentAction } from "@/domain/agent/entities/agent-action.entity"
+import { AgentToolbox } from "@/domain/agent/lib/agent-toolbox"
+import { ASK_INSTRUCTIONS, buildAskPrompt } from "@/domain/ask/lib/build-prompt"
 import { SearchSources } from "@/domain/ask/lib/search-sources"
 import { TurnCitations } from "@/domain/ask/lib/turn-citations"
 import {
+  IAgentStream,
   IChatModelGateway,
-  IChatStream,
 } from "@/domain/ask/ports/chat-model.gateway"
 import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
 import { IAgentActionRepository } from "@/domain/agent/ports/agent-action.repository"
@@ -53,19 +51,25 @@ interface IReservation {
 }
 
 interface ITurnRef {
+  actor: IActor
   scope: IReaderScope
+  conversationId: string
   turnId: string
-  citations: ICitation[]
+  citations: TurnCitations
   reservation: IReservation
 }
 
-export interface IAskAnswer {
-  citations: ICitation[]
-  textStream: AsyncIterable<string>
-}
+// What the route streams: answer text, the growing source list, suggested changes and tool activity
+export type TAskEvent =
+  | { type: "text"; text: string }
+  | { type: "citations"; citations: ICitation[] }
+  | { type: "action"; action: IAgentAction }
+  | { type: "tool"; toolName: string }
 
-async function* single(text: string) {
-  yield text
+export interface IAskAnswer {
+  // Sources found before the model starts; searches add more through events
+  citations: ICitation[]
+  events: AsyncIterable<TAskEvent>
 }
 
 export interface IAskQuestionCommand {
@@ -81,6 +85,7 @@ export class AskQuestion {
     @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
     @inject(SearchSources) private readonly searchSources: SearchSources,
+    @inject(AgentToolbox) private readonly toolbox: AgentToolbox,
     @inject(TOKENS.ChatModelGateway)
     private readonly chatModel: IChatModelGateway,
     @inject(TOKENS.LlmUsageRepository)
@@ -155,7 +160,14 @@ export class AskQuestion {
       await this.actionRepo.supersedeTurn(workspaceId, turnId)
 
       return await this.answer(
-        { scope, turnId, citations: [], reservation },
+        {
+          actor,
+          scope,
+          conversationId: input.conversationId,
+          turnId,
+          citations: new TurnCitations(),
+          reservation,
+        },
         trimmed,
         abortSignal
       )
@@ -175,7 +187,8 @@ export class AskQuestion {
     question: string,
     abortSignal?: AbortSignal
   ): Promise<IAskAnswer> {
-    const { scope, turnId, reservation } = turn
+    const { actor, scope, conversationId, turnId, citations, reservation } =
+      turn
     const sources = await this.searchSources.search(
       scope,
       question,
@@ -183,22 +196,11 @@ export class AskQuestion {
       abortSignal
     )
 
-    if (sources.length === 0) {
-      await this.finishTurn(scope, turnId, {
-        answer: NOT_FOUND_ANSWER,
-        citations: [],
-        status: "complete",
-      })
-      await this.release(reservation)
-
-      return { citations: [], textStream: single(NOT_FOUND_ANSWER) }
-    }
-
     // Stopped while searching: do not start (and pay for) the answer
     abortSignal?.throwIfAborted()
 
-    const citations = new TurnCitations().add(sources)
-
+    // Always asked, also without sources: the request may be a change, not a question
+    citations.add(sources)
     const prompt = buildAskPrompt(question, sources)
 
     // Sources made the prompt longer than the first estimate: hold the difference too
@@ -212,15 +214,29 @@ export class AskQuestion {
       reservation.tokens += extra
     }
 
-    const chat = this.chatModel.stream({
+    // Suggestions arrive while a tool runs; the stream hands them on after its result
+    const proposed: IAgentAction[] = []
+    const tools = this.toolbox.build({
+      actor,
+      scope,
+      conversationId,
+      turnId,
+      citations,
+      abortSignal,
+      onAction: (action) => proposed.push(action),
+    })
+
+    const chat = this.chatModel.streamAgent({
       instructions: ASK_INSTRUCTIONS,
       prompt,
+      tools,
+      maxSteps: MAX_AGENT_STEPS,
       abortSignal,
     })
 
     return {
-      citations,
-      textStream: this.saveAfter(chat, { ...turn, citations }, abortSignal),
+      citations: citations.list,
+      events: this.saveAfter(chat, turn, proposed, abortSignal),
     }
   }
 
@@ -252,18 +268,43 @@ export class AskQuestion {
 
   // Runs the finally block on completion, error and when the reader stops early
   private async *saveAfter(
-    chat: IChatStream,
+    chat: IAgentStream,
     turn: ITurnRef,
+    proposed: IAgentAction[],
     abortSignal?: AbortSignal
-  ) {
+  ): AsyncGenerator<TAskEvent> {
     const { scope, turnId, citations, reservation } = turn
     let answer = ""
     let status: TTurnStatus = "stopped"
 
     try {
-      for await (const delta of chat.textStream) {
-        answer += delta
-        yield delta
+      for await (const event of chat.events) {
+        if (event.type === "text-delta") {
+          answer += event.text
+          yield { type: "text", text: event.text }
+          continue
+        }
+
+        if (event.type === "tool-call") {
+          yield { type: "tool", toolName: event.toolName }
+          continue
+        }
+
+        // A tool that crashed: the model is told it failed, and we want to know why
+        if (event.type === "tool-error") {
+          this.logger.error("agent tool failed", {
+            workspaceId: scope.workspaceId,
+            turnId,
+            toolName: event.toolName,
+            error: event.error,
+          })
+        }
+
+        for (const action of proposed.splice(0))
+          yield { type: "action", action }
+        if (event.toolName === "search_documents") {
+          yield { type: "citations", citations: citations.list }
+        }
       }
 
       status = abortSignal?.aborted ? "stopped" : "complete"
@@ -271,7 +312,11 @@ export class AskQuestion {
       status = abortSignal?.aborted ? "stopped" : "failed"
       throw error
     } finally {
-      await this.finishTurn(scope, turnId, { answer, citations, status })
+      await this.finishTurn(scope, turnId, {
+        answer,
+        citations: citations.list,
+        status,
+      })
 
       const usage = await chat.usage.catch(() => null)
 

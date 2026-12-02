@@ -192,6 +192,46 @@ describe("AskPresenter.toConversation", () => {
             },
             { n: 2, available: false },
           ],
+          actions: [
+            {
+              id: "a-1",
+              workspaceId: "ws-1",
+              userId: "alice",
+              conversationId: "c-1",
+              turnId: "t-1",
+              kind: "move_items",
+              args: {},
+              summary: {
+                text: "Move 2 items to Archive",
+                items: [
+                  { type: "document", name: "Handbook" },
+                  { type: "folder", name: "Old" },
+                ],
+              },
+              status: "failed",
+              result: {
+                items: [
+                  {
+                    type: "document",
+                    id: "doc-1",
+                    name: "Handbook",
+                    ok: true,
+                  },
+                  {
+                    type: "folder",
+                    id: "f-1",
+                    name: "Old",
+                    ok: false,
+                    error: "You cannot change this folder",
+                  },
+                ],
+              },
+              expiresAt: new Date(1_000),
+              resolvedAt: new Date(500),
+              supersededAt: null,
+              createdAt: new Date(0),
+            },
+          ],
         },
       ],
     }
@@ -211,6 +251,22 @@ describe("AskPresenter.toConversation", () => {
       metadata: { status: "complete" },
     })
     expect(AskPresenter.textOf(reply)).toBe("25 days [1] [2]")
+    expect(reply.parts.at(-1)).toEqual({
+      type: "data-action",
+      id: "a-1",
+      data: {
+        id: "a-1",
+        kind: "move_items",
+        summary: "Move 2 items to Archive",
+        items: [
+          { type: "document", name: "Handbook" },
+          { type: "folder", name: "Old" },
+        ],
+        status: "failed",
+        expiresAt: 1_000,
+        failures: [{ name: "Old", error: "You cannot change this folder" }],
+      },
+    })
     expect(AskPresenter.citedSources(reply)).toEqual([
       {
         n: 1,

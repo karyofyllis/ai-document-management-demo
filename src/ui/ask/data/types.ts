@@ -1,4 +1,8 @@
 import { UIMessage } from "ai"
+import {
+  TAgentActionKind,
+  TAgentActionStatus,
+} from "@/domain/agent/entities/agent-action.entity"
 import { TTurnStatus } from "@/domain/ask/entities/conversation.entity"
 
 export type TCitation = {
@@ -15,9 +19,26 @@ export type TAskMessageMetadata = {
   status?: TTurnStatus
 }
 
+// A change the assistant suggested, shown as a card to approve or reject
+export type TAgentActionView = {
+  id: string
+  kind: TAgentActionKind
+  summary: string
+  items: { type: "folder" | "document"; name: string }[]
+  status: TAgentActionStatus
+  expiresAt: number
+  // Items that could not be changed when it ran
+  failures: { name: string; error: string }[]
+}
+
+// What the assistant is doing between pieces of text ("Searching documents")
+export type TAskActivity = {
+  label: string
+}
+
 export type TAskMessage = UIMessage<
   TAskMessageMetadata,
-  { citations: TCitation[] }
+  { citations: TCitation[]; action: TAgentActionView; activity: TAskActivity }
 >
 
 export type TAnswerSegment =

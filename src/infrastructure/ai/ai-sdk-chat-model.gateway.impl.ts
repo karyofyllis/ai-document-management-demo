@@ -1,10 +1,12 @@
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { createOpenAI } from "@ai-sdk/openai"
-import { LanguageModel, streamText } from "ai"
+import { isStepCount, LanguageModel, streamText, tool, ToolSet } from "ai"
 import {
+  IAgentStreamInput,
+  IAgentTool,
   IChatModelGateway,
-  IChatStreamInput,
   IChatUsage,
+  TAgentEvent,
 } from "@/domain/ask/ports/chat-model.gateway"
 import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
 import { AppError } from "@/domain/shared/app-error"
@@ -62,7 +64,7 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
     }
   }
 
-  stream(input: IChatStreamInput) {
+  streamAgent(input: IAgentStreamInput) {
     const startedAt = performance.now()
     const { promise: usage, resolve } = Promise.withResolvers<IChatUsage>()
     let streamedText = ""
@@ -84,6 +86,8 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
       model: this.model,
       instructions: input.instructions,
       prompt: input.prompt,
+      tools: toToolSet(input.tools),
+      stopWhen: isStepCount(input.maxSteps),
       // Claude 5 models ignore temperature and the SDK warns on every call
       temperature:
         this.config.provider === "anthropic"
@@ -92,7 +96,7 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
       maxOutputTokens: this.config.maxOutputTokens,
       abortSignal: input.abortSignal,
       maxRetries: 1,
-      onEnd: ({ usage }) => resolve(this.toUsage(usage, startedAt)),
+      onEnd: ({ totalUsage }) => resolve(this.toUsage(totalUsage, startedAt)),
       // Only completed steps report usage: estimate when none completed
       onAbort: ({ steps }) => {
         const sumOf = (key: keyof TTokenCounts) =>
@@ -114,28 +118,60 @@ export class AiSdkChatModelGateway implements IChatModelGateway {
     })
 
     // streamText swallows errors; surface them so the route can report one
-    async function* textStream() {
+    async function* events(): AsyncGenerator<TAgentEvent> {
+      let needsBreak = false
+
       for await (const part of result.stream) {
-        if (part.type === "text-delta") {
-          streamedText += part.text
-          yield part.text
-        }
-        if (part.type === "error") {
-          throw new AppError(
-            "INTERNAL",
-            502,
-            "The answer could not be generated",
-            {
-              cause: part.error,
+        switch (part.type) {
+          case "text-delta": {
+            // Text written before a tool call and after it: keep them apart
+            const text =
+              needsBreak && streamedText ? `\n\n${part.text}` : part.text
+            needsBreak = false
+            streamedText += text
+            yield { type: "text-delta", text }
+            break
+          }
+          case "start-step":
+            needsBreak = true
+            break
+          case "tool-call":
+            yield { type: "tool-call", toolName: part.toolName }
+            break
+          case "tool-result":
+            yield { type: "tool-result", toolName: part.toolName }
+            break
+          case "tool-error":
+            yield {
+              type: "tool-error",
+              toolName: part.toolName,
+              error: part.error,
             }
-          )
+            break
+          case "error":
+            throw new AppError(
+              "INTERNAL",
+              502,
+              "The answer could not be generated",
+              { cause: part.error }
+            )
         }
       }
     }
 
-    return {
-      textStream: textStream(),
-      usage,
-    }
+    return { events: events(), usage }
   }
 }
+
+// The domain's tools as AI SDK tools; their execute already closes over the user
+const toToolSet = (tools: IAgentTool[]): ToolSet =>
+  Object.fromEntries(
+    tools.map((t) => [
+      t.name,
+      tool({
+        description: t.description,
+        inputSchema: t.inputSchema,
+        execute: async (args: unknown) => await t.execute(args),
+      }),
+    ])
+  )

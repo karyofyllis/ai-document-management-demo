@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { z } from "zod"
 import { IAgentAction } from "@/domain/agent/entities/agent-action.entity"
-import { IAgentTool } from "@/domain/agent/lib/agent-toolbox"
+import { IAgentTool } from "@/domain/ask/ports/chat-model.gateway"
 import { makeAgentFixture } from "@/domain/agent/testing/agent-fixture"
 import { TurnCitations } from "@/domain/ask/lib/turn-citations"
 import { makeChunk } from "@/domain/ask/testing/fakes"

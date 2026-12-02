@@ -9,8 +9,12 @@ describe("buildAskPrompt", () => {
       makeChunk("two", 4, "Second"),
     ])
 
-    expect(prompt).toContain('<source n="1" title="one.pdf" page="1">\nFirst')
-    expect(prompt).toContain('<source n="2" title="two.pdf" page="5">\nSecond')
+    expect(prompt).toContain(
+      '<source n="1" documentId="one" title="one.pdf" page="1">\nFirst'
+    )
+    expect(prompt).toContain(
+      '<source n="2" documentId="two" title="two.pdf" page="5">\nSecond'
+    )
     expect(prompt.endsWith("Question: What is it?")).toBe(true)
   })
 
@@ -29,7 +33,7 @@ describe("buildAskPrompt", () => {
     const chunk = { ...makeChunk("docx", 0, "Text"), page: null }
 
     expect(buildAskPrompt("q", [chunk])).toContain(
-      '<source n="1" title="docx.pdf">'
+      '<source n="1" documentId="docx" title="docx.pdf">'
     )
   })
 })

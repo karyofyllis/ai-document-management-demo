@@ -1,3 +1,4 @@
+import { IAgentAction } from "@/domain/agent/entities/agent-action.entity"
 import {
   IConversation,
   IConversationTurnView,
@@ -7,7 +8,9 @@ import {
 import { ICitation } from "@/domain/ask/entities/source.entity"
 import { NOT_FOUND_ANSWER } from "@/domain/ask/lib/build-prompt"
 import {
+  TAgentActionView,
   TAnswerSegment,
+  TAskActivity,
   TAskMessage,
   TCitation,
   TConversation,
@@ -42,6 +45,33 @@ const toStoredCitation = (citation: TStoredCitation): TCitation =>
         available: false,
       }
 
+const toAgentAction = (action: IAgentAction): TAgentActionView => ({
+  id: action.id,
+  kind: action.kind,
+  summary: action.summary.text,
+  items: action.summary.items,
+  status: action.status,
+  expiresAt: action.expiresAt.getTime(),
+  failures: (action.result?.items ?? [])
+    .filter((i) => !i.ok)
+    .map((i) => ({ name: i.name, error: i.error ?? "Could not be changed" }))
+    .concat(
+      action.result?.error
+        ? [{ name: action.summary.text, error: action.result.error }]
+        : []
+    ),
+})
+
+const TOOL_ACTIVITY: Record<string, string> = {
+  search_documents: "Searching your documents",
+  list_folder: "Looking in a folder",
+  get_document_info: "Reading file details",
+}
+
+const toActivity = (toolName: string): TAskActivity => ({
+  label: TOOL_ACTIVITY[toolName] ?? "Preparing a suggestion",
+})
+
 // One saved turn becomes the question and answer messages useChat expects.
 // The question keeps its client id so a retry overwrites the same turn
 const toMessages = (turn: IConversationTurnView): TAskMessage[] => [
@@ -61,6 +91,11 @@ const toMessages = (turn: IConversationTurnView): TAskMessage[] => [
         data: turn.citations.map(toStoredCitation),
       },
       { type: "text", text: turn.answer },
+      ...turn.actions.map((action) => ({
+        type: "data-action" as const,
+        id: action.id,
+        data: toAgentAction(action),
+      })),
     ],
   },
 ]
@@ -148,6 +183,8 @@ const toErrorMessage = (error: Error) => {
 
 export const AskPresenter = {
   toCitation,
+  toAgentAction,
+  toActivity,
   textOf,
   toSegments,
   citedSources,
