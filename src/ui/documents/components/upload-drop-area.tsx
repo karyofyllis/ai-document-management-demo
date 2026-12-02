@@ -25,10 +25,18 @@ export function UploadDropArea({
   const hasFiles = (e: React.DragEvent) =>
     Array.from(e.dataTransfer.types).includes("Files")
 
+  // Always handled, even when uploads are off: otherwise the browser opens the
+  // dropped file and leaves the app
   const handleDragOver = (e: React.DragEvent) => {
-    if (!enabled || !hasFiles(e)) return
+    if (!hasFiles(e)) return
 
     e.preventDefault()
+
+    if (!enabled) {
+      e.dataTransfer.dropEffect = "none"
+      return
+    }
+
     setIsDragging(true)
   }
 
@@ -39,11 +47,12 @@ export function UploadDropArea({
   }
 
   const handleDrop = (e: React.DragEvent) => {
-    if (!enabled) return
+    if (!hasFiles(e)) return
 
     e.preventDefault()
     setIsDragging(false)
-    onFiles(Array.from(e.dataTransfer.files))
+
+    if (enabled) onFiles(Array.from(e.dataTransfer.files))
   }
 
   return (
