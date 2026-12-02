@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, gt } from "drizzle-orm"
 import { invitation, member, organization } from "@/db/schema"
 import { AppError } from "@/domain/shared/app-error"
 import {
@@ -79,7 +79,12 @@ export class DrizzleInvitationRepository implements IInvitationRepository {
         .update(invitation)
         .set({ status: "accepted" })
         .where(
-          and(eq(invitation.id, target.id), eq(invitation.status, "pending"))
+          and(
+            eq(invitation.id, target.id),
+            eq(invitation.status, "pending"),
+            // It may have expired since it was read
+            gt(invitation.expiresAt, new Date())
+          )
         )
         .returning({ id: invitation.id })
 
