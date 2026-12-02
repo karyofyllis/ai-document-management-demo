@@ -19,11 +19,13 @@ import {
   SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSkeleton,
 } from "@/components/ui/sidebar"
+import { Skeleton } from "@/components/ui/skeleton"
 import { DeleteConversationDialog } from "@/features/ask/components/delete-conversation-dialog"
 import { TConversationItem } from "@/features/ask/data/types"
 import { useConversationsQuery } from "@/features/ask/hooks/use-conversations-query"
+
+const SKELETON_WIDTHS = ["75%", "60%", "85%"]
 
 export interface IRecentChatsProps {
   workspaceId: string
@@ -52,10 +54,14 @@ export function RecentChats({ workspaceId }: IRecentChatsProps) {
 
       <SidebarGroupContent>
         <SidebarMenu>
+          {/* Fixed widths: SidebarMenuSkeleton is random and breaks hydration */}
           {conversationsQuery.isPending &&
-            [0, 1, 2].map((n) => (
-              <SidebarMenuItem key={n}>
-                <SidebarMenuSkeleton />
+            SKELETON_WIDTHS.map((width) => (
+              <SidebarMenuItem
+                key={width}
+                className="flex h-8 items-center px-2"
+              >
+                <Skeleton className="h-4" style={{ width }} />
               </SidebarMenuItem>
             ))}
 
