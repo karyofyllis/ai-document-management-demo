@@ -5,7 +5,7 @@ import { requirePageActor } from "@/core/session"
 
 export default async function HomePage() {
   const actor = await requirePageActor("/")
-  const workspaces = await resolve(ListMyWorkspaces).execute(actor)
+  const workspaces = await resolve(ListMyWorkspaces).execute({ actor })
 
   if (workspaces.length === 0) redirect("/onboarding")
 

@@ -59,8 +59,14 @@ describe("conversations", () => {
   })
 
   it("lists only the user's own conversations", async () => {
-    const forBob = await list.execute(makeActor("bob"), "ws-1")
-    const forOwner = await list.execute(makeActor("owner"), "ws-1")
+    const forBob = await list.execute({
+      actor: makeActor("bob"),
+      workspaceId: "ws-1",
+    })
+    const forOwner = await list.execute({
+      actor: makeActor("owner"),
+      workspaceId: "ws-1",
+    })
 
     expect(forBob.map((c) => c.id)).toEqual([BOB_CHAT])
     expect(forOwner).toEqual([])
@@ -68,7 +74,7 @@ describe("conversations", () => {
 
   it("returns 404 when listing as a non-member", async () => {
     await expect(
-      list.execute(makeActor("mallory"), "ws-1")
+      list.execute({ actor: makeActor("mallory"), workspaceId: "ws-1" })
     ).rejects.toMatchObject({ status: 404 })
   })
 
@@ -77,7 +83,11 @@ describe("conversations", () => {
       { subjectType: "user", subjectId: "bob", access: "read" },
     ])
 
-    const conversation = await get.execute(makeActor("bob"), "ws-1", BOB_CHAT)
+    const conversation = await get.execute({
+      actor: makeActor("bob"),
+      workspaceId: "ws-1",
+      id: BOB_CHAT,
+    })
 
     expect(conversation.turns[0].citations).toEqual([
       { ...citation(1, "public-doc"), available: true },
@@ -86,7 +96,11 @@ describe("conversations", () => {
   })
 
   it("hides a citation after access is lost, keeping the answer", async () => {
-    const conversation = await get.execute(makeActor("bob"), "ws-1", BOB_CHAT)
+    const conversation = await get.execute({
+      actor: makeActor("bob"),
+      workspaceId: "ws-1",
+      id: BOB_CHAT,
+    })
 
     expect(conversation.turns[0].answer).toBe("Holidays [1], budget [2].")
     expect(conversation.turns[0].citations).toEqual([
@@ -97,19 +111,35 @@ describe("conversations", () => {
 
   it("returns 404 for someone else's conversation, even for the owner", async () => {
     await expect(
-      get.execute(makeActor("alice"), "ws-1", BOB_CHAT)
+      get.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        id: BOB_CHAT,
+      })
     ).rejects.toMatchObject({ status: 404 })
     await expect(
-      get.execute(makeActor("owner"), "ws-1", BOB_CHAT)
+      get.execute({
+        actor: makeActor("owner"),
+        workspaceId: "ws-1",
+        id: BOB_CHAT,
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 
   it("deletes only the user's own conversation", async () => {
     await expect(
-      remove.execute(makeActor("alice"), "ws-1", BOB_CHAT)
+      remove.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        id: BOB_CHAT,
+      })
     ).rejects.toMatchObject({ status: 404 })
 
-    await remove.execute(makeActor("bob"), "ws-1", BOB_CHAT)
+    await remove.execute({
+      actor: makeActor("bob"),
+      workspaceId: "ws-1",
+      id: BOB_CHAT,
+    })
 
     expect(repo.conversations.map((c) => c.id)).toEqual([ALICE_CHAT])
     expect(repo.turns).toEqual([])
@@ -117,7 +147,11 @@ describe("conversations", () => {
 
   it("returns 404 for an id that is not a uuid", async () => {
     await expect(
-      get.execute(makeActor("bob"), "ws-1", "not-a-uuid")
+      get.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        id: "not-a-uuid",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 

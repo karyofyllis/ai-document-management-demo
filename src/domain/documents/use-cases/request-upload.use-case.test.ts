@@ -53,12 +53,12 @@ describe("RequestUpload", () => {
   })
 
   it("creates a document and returns an upload URL", async () => {
-    const result = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf(),
-      "key-1"
-    )
+    const result = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
 
     expect(result.deduplicated).toBe(false)
     expect(result.upload?.url).toContain(result.document.r2Key)
@@ -70,7 +70,12 @@ describe("RequestUpload", () => {
 
   it("forbids a viewer from uploading", async () => {
     await expect(
-      useCase.execute(makeActor("viewer"), "ws-1", pdf(), "key-1")
+      useCase.execute({
+        actor: makeActor("viewer"),
+        workspaceId: "ws-1",
+        request: pdf(),
+        idempotencyKey: "key-1",
+      })
     ).rejects.toMatchObject({ status: 403 })
 
     expect(repo.documents).toHaveLength(0)
@@ -78,74 +83,89 @@ describe("RequestUpload", () => {
 
   it("returns 404 for a non-member", async () => {
     await expect(
-      useCase.execute(makeActor("stranger"), "ws-1", pdf(), "key-1")
+      useCase.execute({
+        actor: makeActor("stranger"),
+        workspaceId: "ws-1",
+        request: pdf(),
+        idempotencyKey: "key-1",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 
   it("rejects an unsupported file type", async () => {
     await expect(
-      useCase.execute(
-        makeActor("member"),
-        "ws-1",
-        pdf({ mimeType: "application/x-msdownload" }),
-        "key-1"
-      )
+      useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-1",
+        request: pdf({ mimeType: "application/x-msdownload" }),
+        idempotencyKey: "key-1",
+      })
     ).rejects.toMatchObject({ status: 400 })
   })
 
   it("rejects a file over the size limit", async () => {
     await expect(
-      useCase.execute(
-        makeActor("member"),
-        "ws-1",
-        pdf({ sizeBytes: MAX_BYTES + 1 }),
-        "key-1"
-      )
+      useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-1",
+        request: pdf({ sizeBytes: MAX_BYTES + 1 }),
+        idempotencyKey: "key-1",
+      })
     ).rejects.toMatchObject({ status: 413 })
   })
 
   it("replays the same idempotency key to the same document", async () => {
-    const first = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf(),
-      "key-1"
-    )
-    const second = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf(),
-      "key-1"
-    )
+    const first = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
+    const second = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
 
     expect(second.document.id).toBe(first.document.id)
     expect(repo.documents).toHaveLength(1)
   })
 
   it("rejects an idempotency key reused in another workspace", async () => {
-    await useCase.execute(makeActor("member"), "ws-1", pdf(), "key-1")
+    await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
 
     await expect(
-      useCase.execute(makeActor("member"), "ws-2", pdf(), "key-1")
+      useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-2",
+        request: pdf(),
+        idempotencyKey: "key-1",
+      })
     ).rejects.toMatchObject({ status: 409 })
   })
 
   it("returns the existing document for the same file", async () => {
-    const first = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf(),
-      "key-1"
-    )
+    const first = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
 
     storage.put(first.document.r2Key, 500)
 
-    const second = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf({ name: "Copy.pdf" }),
-      "key-2"
-    )
+    const second = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf({ name: "Copy.pdf" }),
+      idempotencyKey: "key-2",
+    })
 
     expect(second.document.id).toBe(first.document.id)
     expect(second.deduplicated).toBe(true)
@@ -153,16 +173,21 @@ describe("RequestUpload", () => {
   })
 
   it("does not reveal a restricted copy the user cannot read", async () => {
-    const first = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf(),
-      "key-1"
-    )
+    const first = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
 
     await repo.updateSharing("ws-1", first.document.id, "restricted", [])
 
-    const attempt = useCase.execute(makeActor("other"), "ws-1", pdf(), "key-2")
+    const attempt = useCase.execute({
+      actor: makeActor("other"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-2",
+    })
 
     await expect(attempt).rejects.toMatchObject({ status: 409 })
     await expect(attempt).rejects.not.toHaveProperty("documentId")
@@ -170,36 +195,36 @@ describe("RequestUpload", () => {
   })
 
   it("hands out a new URL when the earlier upload never arrived", async () => {
-    const first = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf(),
-      "key-1"
-    )
-    const second = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf(),
-      "key-2"
-    )
+    const first = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
+    const second = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-2",
+    })
 
     expect(second.document.id).toBe(first.document.id)
     expect(second.upload).not.toBeNull()
   })
 
   it("keeps the same file separate per workspace", async () => {
-    const first = await useCase.execute(
-      makeActor("member"),
-      "ws-1",
-      pdf(),
-      "key-1"
-    )
-    const second = await useCase.execute(
-      makeActor("member"),
-      "ws-2",
-      pdf(),
-      "key-2"
-    )
+    const first = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      request: pdf(),
+      idempotencyKey: "key-1",
+    })
+    const second = await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-2",
+      request: pdf(),
+      idempotencyKey: "key-2",
+    })
 
     expect(second.document.id).not.toBe(first.document.id)
   })

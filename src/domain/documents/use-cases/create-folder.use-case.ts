@@ -18,6 +18,12 @@ export interface ICreateFolderRequest {
   parentId: string | null
 }
 
+export interface ICreateFolderCommand {
+  actor: IActor
+  workspaceId: string
+  request: ICreateFolderRequest
+}
+
 @injectable()
 export class CreateFolder {
   constructor(
@@ -27,16 +33,16 @@ export class CreateFolder {
     @inject(TOKENS.FolderRepository) private readonly repo: IFolderRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    request: ICreateFolderRequest
-  ): Promise<IFolder> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    request,
+  }: ICreateFolderCommand): Promise<IFolder> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "member"
-    )
+      minRole: "member",
+    })
 
     const name = normalizeFolderName(request.name)
     if (!isValidFolderName(name)) {

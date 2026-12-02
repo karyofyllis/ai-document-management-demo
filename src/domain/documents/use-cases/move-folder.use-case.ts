@@ -7,6 +7,13 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IMoveFolderCommand {
+  actor: IActor
+  workspaceId: string
+  id: string
+  parentId: string | null
+}
+
 @injectable()
 export class MoveFolder {
   constructor(
@@ -16,17 +23,12 @@ export class MoveFolder {
     @inject(TOKENS.FolderRepository) private readonly repo: IFolderRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    id: string,
-    parentId: string | null
-  ) {
-    const scope = await this.allowedDocuments.execute(
+  async execute({ actor, workspaceId, id, parentId }: IMoveFolderCommand) {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "member"
-    )
+      minRole: "member",
+    })
 
     const folder = await this.folderAccess.requireManageable(scope, id)
     if (folder.parentId === parentId) return

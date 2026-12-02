@@ -20,8 +20,8 @@ export default async function FilePage({
   const load = async () => {
     try {
       return await Promise.all([
-        resolve(GetDocument).execute(actor, workspaceId, documentId),
-        resolve(ListFolders).execute(actor, workspaceId),
+        resolve(GetDocument).execute({ actor, workspaceId, documentId }),
+        resolve(ListFolders).execute({ actor, workspaceId }),
       ])
     } catch (error) {
       if (error instanceof AppError && error.status === 404) notFound()

@@ -8,6 +8,11 @@ export interface IAcceptInvitationResult {
   workspaceId: string
 }
 
+export interface IAcceptInvitationCommand {
+  actor: IActor
+  invitationId: string
+}
+
 @injectable()
 export class AcceptInvitation {
   constructor(
@@ -16,11 +21,11 @@ export class AcceptInvitation {
     private readonly invitationRepo: IInvitationRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    invitationId: string
-  ): Promise<IAcceptInvitationResult> {
-    const invitation = await this.getInvitation.execute(actor, invitationId)
+  async execute({
+    actor,
+    invitationId,
+  }: IAcceptInvitationCommand): Promise<IAcceptInvitationResult> {
+    const invitation = await this.getInvitation.execute({ actor, invitationId })
 
     await this.invitationRepo.accept(invitation, actor.id)
 

@@ -15,7 +15,7 @@ export default async function WorkspaceLayout({
 }>) {
   const { workspaceId } = await params
   const { actor } = await requirePageMember(workspaceId, "viewer")
-  const workspaces = await resolve(ListMyWorkspaces).execute(actor)
+  const workspaces = await resolve(ListMyWorkspaces).execute({ actor })
 
   const workspaceOptions = workspaces.map(WorkspacePresenter.toWorkspaceOption)
 

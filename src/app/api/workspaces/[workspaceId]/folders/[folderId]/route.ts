@@ -16,19 +16,19 @@ export async function PATCH(req: Request, { params }: TParams) {
     const input = await parseBody(req, UpdateFolderSchema)
 
     if ("name" in input) {
-      await resolve(RenameFolder).execute(
+      await resolve(RenameFolder).execute({
         actor,
         workspaceId,
-        folderId,
-        input.name
-      )
+        id: folderId,
+        name: input.name,
+      })
     } else {
-      await resolve(MoveFolder).execute(
+      await resolve(MoveFolder).execute({
         actor,
         workspaceId,
-        folderId,
-        input.parentId
-      )
+        id: folderId,
+        parentId: input.parentId,
+      })
     }
 
     return new Response(null, { status: 204 })
@@ -42,7 +42,7 @@ export async function DELETE(_req: Request, { params }: TParams) {
     const { workspaceId, folderId } = await params
     const actor = await requireActor()
 
-    await resolve(DeleteFolder).execute(actor, workspaceId, folderId)
+    await resolve(DeleteFolder).execute({ actor, workspaceId, id: folderId })
 
     return new Response(null, { status: 204 })
   } catch (error) {

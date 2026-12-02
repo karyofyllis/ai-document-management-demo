@@ -30,12 +30,12 @@ export async function POST(
     const input = await parseBody(req, AskBodySchema)
 
     // Auth, ACL and retrieval errors still map to a normal HTTP status here
-    const answer = await resolve(AskQuestion).execute(
+    const answer = await resolve(AskQuestion).execute({
       actor,
       workspaceId,
       input,
-      req.signal
-    )
+      abortSignal: req.signal,
+    })
 
     const stream = createUIMessageStream<TAskMessage>({
       execute: async ({ writer }) => {

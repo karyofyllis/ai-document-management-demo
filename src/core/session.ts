@@ -43,11 +43,11 @@ export const requirePageMember = async (
   const actor = await requirePageActor(`/w/${workspaceId}`)
 
   try {
-    const member = await resolve(RequireMember).execute(
+    const member = await resolve(RequireMember).execute({
       workspaceId,
-      actor.id,
-      minRole
-    )
+      userId: actor.id,
+      minRole,
+    })
 
     return {
       actor,

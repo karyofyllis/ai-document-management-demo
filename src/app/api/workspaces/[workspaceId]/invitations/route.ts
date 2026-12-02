@@ -13,11 +13,11 @@ export async function POST(
     const { workspaceId } = await params
     const actor = await requireActor()
     const input = await parseBody(req, InviteMemberSchema)
-    const invitation = await resolve(InviteMember).execute(
+    const invitation = await resolve(InviteMember).execute({
       actor,
       workspaceId,
-      input
-    )
+      request: input,
+    })
 
     // No email sending: the inviter shares this link
     const url = new URL(`/invite/${invitation.id}`, env.APP_URL).toString()

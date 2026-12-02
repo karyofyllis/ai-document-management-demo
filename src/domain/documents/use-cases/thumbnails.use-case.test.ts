@@ -158,11 +158,11 @@ describe("GetThumbnail", () => {
   })
 
   it("serves a readable document's thumbnail", async () => {
-    const thumbnail = await useCase.execute(
-      makeActor("vera"),
-      "ws-1",
-      "public-doc"
-    )
+    const thumbnail = await useCase.execute({
+      actor: makeActor("vera"),
+      workspaceId: "ws-1",
+      documentId: "public-doc",
+    })
 
     expect(await thumbnail.read()).toEqual(new Uint8Array([7]))
     expect(thumbnail.contentType).toBe("image/webp")
@@ -170,13 +170,21 @@ describe("GetThumbnail", () => {
 
   it("returns 404 for a restricted document the reader cannot see", async () => {
     await expect(
-      useCase.execute(makeActor("bob"), "ws-1", "secret-doc")
+      useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 
   it("returns 404 to members of another workspace", async () => {
     await expect(
-      useCase.execute(makeActor("mallory"), "ws-1", "public-doc")
+      useCase.execute({
+        actor: makeActor("mallory"),
+        workspaceId: "ws-1",
+        documentId: "public-doc",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 })

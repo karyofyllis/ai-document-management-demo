@@ -18,7 +18,11 @@ describe("GetFolderSharing", () => {
   let shareFolder: UpdateFolderSharing
 
   const create = async (name: string, parentId: string | null = null) =>
-    await createFolder.execute(makeActor("alice"), "ws-1", { name, parentId })
+    await createFolder.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      request: { name, parentId },
+    })
 
   beforeEach(async () => {
     const fixture = await makeAclFixture()
@@ -44,7 +48,11 @@ describe("GetFolderSharing", () => {
   it("returns a root folder's sharing with no parent", async () => {
     const hr = await create("HR")
 
-    const sharing = await useCase.execute(makeActor("alice"), "ws-1", hr.id)
+    const sharing = await useCase.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: hr.id,
+    })
 
     expect(sharing).toEqual({
       folderId: hr.id,
@@ -61,16 +69,21 @@ describe("GetFolderSharing", () => {
     const hr = await create("HR")
     const contracts = await create("Contracts", hr.id)
 
-    await shareFolder.execute(makeActor("alice"), "ws-1", hr.id, {
-      visibility: "restricted",
-      grants: [readFor("bob")],
+    await shareFolder.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: hr.id,
+      request: {
+        visibility: "restricted",
+        grants: [readFor("bob")],
+      },
     })
 
-    const sharing = await useCase.execute(
-      makeActor("alice"),
-      "ws-1",
-      contracts.id
-    )
+    const sharing = await useCase.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: contracts.id,
+    })
 
     expect(sharing).toMatchObject({
       visibility: "restricted",
@@ -84,7 +97,11 @@ describe("GetFolderSharing", () => {
     const hr = await create("HR")
 
     await expect(
-      useCase.execute(makeActor("admin"), "ws-1", hr.id)
+      useCase.execute({
+        actor: makeActor("admin"),
+        workspaceId: "ws-1",
+        id: hr.id,
+      })
     ).resolves.toMatchObject({ folderId: hr.id })
   })
 
@@ -92,33 +109,50 @@ describe("GetFolderSharing", () => {
     const hr = await create("HR")
 
     await expect(
-      useCase.execute(makeActor("bob"), "ws-1", hr.id)
+      useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        id: hr.id,
+      })
     ).rejects.toMatchObject({ status: 403 })
   })
 
   it("hides a restricted folder from someone without access with 404", async () => {
     const hr = await create("HR")
 
-    await shareFolder.execute(makeActor("alice"), "ws-1", hr.id, {
-      visibility: "restricted",
-      grants: [],
+    await shareFolder.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: hr.id,
+      request: {
+        visibility: "restricted",
+        grants: [],
+      },
     })
 
     await expect(
-      useCase.execute(makeActor("bob"), "ws-1", hr.id)
+      useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        id: hr.id,
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 
   it("returns 404 for a malformed or unknown id", async () => {
     await expect(
-      useCase.execute(makeActor("alice"), "ws-1", "not-a-uuid")
+      useCase.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        id: "not-a-uuid",
+      })
     ).rejects.toMatchObject({ status: 404 })
     await expect(
-      useCase.execute(
-        makeActor("alice"),
-        "ws-1",
-        "00000000-0000-4000-8000-000000000000"
-      )
+      useCase.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        id: "00000000-0000-4000-8000-000000000000",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 
@@ -126,7 +160,11 @@ describe("GetFolderSharing", () => {
     const hr = await create("HR")
 
     await expect(
-      useCase.execute(makeActor("mallory"), "ws-1", hr.id)
+      useCase.execute({
+        actor: makeActor("mallory"),
+        workspaceId: "ws-1",
+        id: hr.id,
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 })

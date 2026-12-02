@@ -8,6 +8,12 @@ import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.reposi
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IRequireMemberCommand {
+  workspaceId: string
+  userId: string
+  minRole: TWorkspaceRole
+}
+
 @injectable()
 export class RequireMember {
   constructor(
@@ -15,11 +21,11 @@ export class RequireMember {
     private readonly repo: IWorkspaceRepository
   ) {}
 
-  async execute(
-    workspaceId: string,
-    userId: string,
-    minRole: TWorkspaceRole
-  ): Promise<IMember> {
+  async execute({
+    workspaceId,
+    userId,
+    minRole,
+  }: IRequireMemberCommand): Promise<IMember> {
     const member = await this.repo.findMember(workspaceId, userId)
 
     // Non-members must not learn that the workspace exists

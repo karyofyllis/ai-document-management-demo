@@ -11,6 +11,12 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IGetConversationCommand {
+  actor: IActor
+  workspaceId: string
+  id: string
+}
+
 @injectable()
 export class GetConversation {
   constructor(
@@ -22,16 +28,16 @@ export class GetConversation {
     private readonly documentRepo: IDocumentRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    id: string
-  ): Promise<IConversationView> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    id,
+  }: IGetConversationCommand): Promise<IConversationView> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
     if (!isConversationId(id)) {
       throw new AppError("NOT_FOUND", 404, "Conversation not found")
     }

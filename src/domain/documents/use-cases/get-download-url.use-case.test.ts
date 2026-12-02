@@ -23,23 +23,39 @@ describe("GetDownloadUrl", () => {
   })
 
   it("lets a viewer download a workspace document", async () => {
-    const url = await useCase.execute(makeActor("vera"), "ws-1", "public-doc")
+    const url = await useCase.execute({
+      actor: makeActor("vera"),
+      workspaceId: "ws-1",
+      documentId: "public-doc",
+    })
 
     expect(url).toContain("ws/ws-1/docs/public-doc")
   })
 
   it("lets the uploader and an admin download a restricted document", async () => {
     await expect(
-      useCase.execute(makeActor("alice"), "ws-1", "secret-doc")
+      useCase.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+      })
     ).resolves.toContain("secret-doc")
     await expect(
-      useCase.execute(makeActor("admin"), "ws-1", "secret-doc")
+      useCase.execute({
+        actor: makeActor("admin"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+      })
     ).resolves.toContain("secret-doc")
   })
 
   it("returns 404 for a restricted document that was not shared", async () => {
     await expect(
-      useCase.execute(makeActor("bob"), "ws-1", "secret-doc")
+      useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 
@@ -49,19 +65,31 @@ describe("GetDownloadUrl", () => {
     ])
 
     await expect(
-      useCase.execute(makeActor("bob"), "ws-1", "secret-doc")
+      useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+      })
     ).resolves.toContain("secret-doc")
   })
 
   it("returns 404 through another workspace", async () => {
     await expect(
-      useCase.execute(makeActor("mallory"), "ws-2", "public-doc")
+      useCase.execute({
+        actor: makeActor("mallory"),
+        workspaceId: "ws-2",
+        documentId: "public-doc",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 
   it("returns 404 for a non-member", async () => {
     await expect(
-      useCase.execute(makeActor("stranger"), "ws-1", "public-doc")
+      useCase.execute({
+        actor: makeActor("stranger"),
+        workspaceId: "ws-1",
+        documentId: "public-doc",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 })

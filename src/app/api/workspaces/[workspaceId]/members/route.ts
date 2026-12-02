@@ -10,7 +10,7 @@ export async function GET(
   try {
     const { workspaceId } = await params
     const actor = await requireActor()
-    const result = await resolve(ListMembers).execute(actor, workspaceId)
+    const result = await resolve(ListMembers).execute({ actor, workspaceId })
 
     return Response.json(result)
   } catch (error) {

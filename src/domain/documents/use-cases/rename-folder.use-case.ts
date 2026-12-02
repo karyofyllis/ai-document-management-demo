@@ -10,6 +10,13 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IRenameFolderCommand {
+  actor: IActor
+  workspaceId: string
+  id: string
+  name: string
+}
+
 @injectable()
 export class RenameFolder {
   constructor(
@@ -19,12 +26,12 @@ export class RenameFolder {
     @inject(TOKENS.FolderRepository) private readonly repo: IFolderRepository
   ) {}
 
-  async execute(actor: IActor, workspaceId: string, id: string, name: string) {
-    const scope = await this.allowedDocuments.execute(
+  async execute({ actor, workspaceId, id, name }: IRenameFolderCommand) {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "member"
-    )
+      minRole: "member",
+    })
 
     const normalized = normalizeFolderName(name)
     if (!isValidFolderName(normalized)) {

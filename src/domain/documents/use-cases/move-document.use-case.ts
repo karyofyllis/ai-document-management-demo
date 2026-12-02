@@ -6,6 +6,13 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IMoveDocumentCommand {
+  actor: IActor
+  workspaceId: string
+  documentId: string
+  folderId: string | null
+}
+
 // An inheriting document takes the target folder's access
 @injectable()
 export class MoveDocument {
@@ -17,17 +24,17 @@ export class MoveDocument {
     private readonly repo: IDocumentRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    documentId: string,
-    folderId: string | null
-  ) {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    documentId,
+    folderId,
+  }: IMoveDocumentCommand) {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "member"
-    )
+      minRole: "member",
+    })
 
     const document = await this.repo.findReadable(scope, documentId)
     if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")

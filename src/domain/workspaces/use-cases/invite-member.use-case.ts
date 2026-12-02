@@ -15,6 +15,12 @@ export interface IInviteMemberRequest {
   role: TInvitableRole
 }
 
+export interface IInviteMemberCommand {
+  actor: IActor
+  workspaceId: string
+  request: IInviteMemberRequest
+}
+
 @injectable()
 export class InviteMember {
   constructor(
@@ -25,16 +31,16 @@ export class InviteMember {
     private readonly invitationRepo: IInvitationRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    request: IInviteMemberRequest
-  ): Promise<IInvitation> {
-    const inviter = await this.requireMember.execute(
+  async execute({
+    actor,
+    workspaceId,
+    request,
+  }: IInviteMemberCommand): Promise<IInvitation> {
+    const inviter = await this.requireMember.execute({
       workspaceId,
-      actor.id,
-      "admin"
-    )
+      userId: actor.id,
+      minRole: "admin",
+    })
     const email = request.email.trim().toLowerCase()
 
     if (request.role === "admin" && inviter.role !== "owner") {

@@ -4,6 +4,10 @@ import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IReconcileDocumentsCommand {
+  now: Date
+}
+
 @injectable()
 export class ReconcileDocuments {
   constructor(
@@ -17,7 +21,7 @@ export class ReconcileDocuments {
   ) {}
 
   // Returns the ids that were re-enqueued
-  async execute(now: Date): Promise<string[]> {
+  async execute({ now }: IReconcileDocumentsCommand): Promise<string[]> {
     const updatedBefore = new Date(
       now.getTime() - this.stuckAfterMinutes * 60_000
     )

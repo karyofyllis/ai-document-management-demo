@@ -7,6 +7,11 @@ import { TOKENS } from "@/domain/shared/tokens"
 
 export const CONVERSATIONS_LIST_LIMIT = 50
 
+export interface IListConversationsCommand {
+  actor: IActor
+  workspaceId: string
+}
+
 // Conversations are private: only the author's own, newest first
 @injectable()
 export class ListConversations {
@@ -17,12 +22,15 @@ export class ListConversations {
     private readonly repo: IConversationRepository
   ) {}
 
-  async execute(actor: IActor, workspaceId: string): Promise<IConversation[]> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+  }: IListConversationsCommand): Promise<IConversation[]> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     return await this.repo.listOwned(
       scope.workspaceId,

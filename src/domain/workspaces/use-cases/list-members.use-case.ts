@@ -10,6 +10,11 @@ export interface IListMembersResult {
   members: IMember[]
 }
 
+export interface IListMembersCommand {
+  actor: IActor
+  workspaceId: string
+}
+
 @injectable()
 export class ListMembers {
   constructor(
@@ -18,11 +23,15 @@ export class ListMembers {
     private readonly repo: IWorkspaceRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string
-  ): Promise<IListMembersResult> {
-    const me = await this.requireMember.execute(workspaceId, actor.id, "viewer")
+  async execute({
+    actor,
+    workspaceId,
+  }: IListMembersCommand): Promise<IListMembersResult> {
+    const me = await this.requireMember.execute({
+      workspaceId,
+      userId: actor.id,
+      minRole: "viewer",
+    })
     const members = await this.repo.listMembers(workspaceId)
 
     return {

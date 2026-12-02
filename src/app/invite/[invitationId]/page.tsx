@@ -19,7 +19,7 @@ const findInvitation = async (
   invitationId: string
 ) => {
   try {
-    return await resolve(GetInvitation).execute(actor, invitationId)
+    return await resolve(GetInvitation).execute({ actor, invitationId })
   } catch (error) {
     if (error instanceof AppError && error.status === 404) return null
     throw error

@@ -6,6 +6,12 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IDeleteFolderCommand {
+  actor: IActor
+  workspaceId: string
+  id: string
+}
+
 @injectable()
 export class DeleteFolder {
   constructor(
@@ -15,12 +21,12 @@ export class DeleteFolder {
     @inject(TOKENS.FolderRepository) private readonly repo: IFolderRepository
   ) {}
 
-  async execute(actor: IActor, workspaceId: string, id: string) {
-    const scope = await this.allowedDocuments.execute(
+  async execute({ actor, workspaceId, id }: IDeleteFolderCommand) {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "member"
-    )
+      minRole: "member",
+    })
 
     await this.folderAccess.requireManageable(scope, id)
 

@@ -12,12 +12,12 @@ export async function POST(req: Request, { params }: TParams) {
     const actor = await requireActor()
     const { folderId } = await parseBody(req, MoveDocumentSchema)
 
-    await resolve(MoveDocument).execute(
+    await resolve(MoveDocument).execute({
       actor,
       workspaceId,
       documentId,
-      folderId
-    )
+      folderId,
+    })
 
     return new Response(null, { status: 204 })
   } catch (error) {

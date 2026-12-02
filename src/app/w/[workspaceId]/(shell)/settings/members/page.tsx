@@ -13,7 +13,10 @@ export default async function MembersPage({
 }) {
   const { workspaceId } = await params
   const { actor } = await requirePageMember(workspaceId, "viewer")
-  const { me, members } = await resolve(ListMembers).execute(actor, workspaceId)
+  const { me, members } = await resolve(ListMembers).execute({
+    actor,
+    workspaceId,
+  })
 
   const rows = members.map((m) => WorkspacePresenter.toMemberRow(m, actor.id))
   const canInvite = hasMinRole(me.role, "admin")

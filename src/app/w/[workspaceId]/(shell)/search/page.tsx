@@ -20,7 +20,11 @@ export default async function SearchPage({
   const results = query.success
     ? SearchPresenter.toResults(
         workspaceId,
-        await resolve(SearchItems).execute(actor, workspaceId, query.data)
+        await resolve(SearchItems).execute({
+          actor,
+          workspaceId,
+          query: query.data,
+        })
       )
     : []
 

@@ -13,11 +13,11 @@ export async function GET(_req: Request, { params }: TParams) {
   try {
     const { workspaceId, conversationId } = await params
     const actor = await requireActor()
-    const conversation = await resolve(GetConversation).execute(
+    const conversation = await resolve(GetConversation).execute({
       actor,
       workspaceId,
-      conversationId
-    )
+      id: conversationId,
+    })
 
     return Response.json(AskPresenter.toConversation(conversation), {
       headers: { "Cache-Control": "private, no-store" },
@@ -32,11 +32,11 @@ export async function DELETE(_req: Request, { params }: TParams) {
     const { workspaceId, conversationId } = await params
     const actor = await requireActor()
 
-    await resolve(DeleteConversation).execute(
+    await resolve(DeleteConversation).execute({
       actor,
       workspaceId,
-      conversationId
-    )
+      id: conversationId,
+    })
 
     return new Response(null, { status: 204 })
   } catch (error) {

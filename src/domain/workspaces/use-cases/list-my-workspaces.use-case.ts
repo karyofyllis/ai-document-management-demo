@@ -4,6 +4,10 @@ import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.reposi
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IListMyWorkspacesCommand {
+  actor: IActor
+}
+
 @injectable()
 export class ListMyWorkspaces {
   constructor(
@@ -11,7 +15,7 @@ export class ListMyWorkspaces {
     private readonly repo: IWorkspaceRepository
   ) {}
 
-  async execute(actor: IActor): Promise<IMyWorkspace[]> {
+  async execute({ actor }: IListMyWorkspacesCommand): Promise<IMyWorkspace[]> {
     return await this.repo.listForUser(actor.id)
   }
 }

@@ -21,11 +21,11 @@ export async function GET(
       throw new AppError("NOT_FOUND", 404, "Folder not found")
     }
 
-    const documents = await resolve(ListDocuments).execute(
+    const documents = await resolve(ListDocuments).execute({
       actor,
       workspaceId,
-      folderId.data
-    )
+      folderId: folderId.data,
+    })
 
     return Response.json({ documents: documents.map(DocumentPresenter.toRow) })
   } catch (error) {

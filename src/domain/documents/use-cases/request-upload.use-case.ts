@@ -33,6 +33,13 @@ export interface IRequestUploadResult {
   deduplicated: boolean
 }
 
+export interface IRequestUploadCommand {
+  actor: IActor
+  workspaceId: string
+  request: IRequestUploadRequest
+  idempotencyKey: string
+}
+
 @injectable()
 export class RequestUpload {
   constructor(
@@ -45,17 +52,17 @@ export class RequestUpload {
     @inject(TOKENS.UploadMaxBytes) private readonly maxBytes: number
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    request: IRequestUploadRequest,
-    idempotencyKey: string
-  ): Promise<IRequestUploadResult> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    request,
+    idempotencyKey,
+  }: IRequestUploadCommand): Promise<IRequestUploadResult> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "member"
-    )
+      minRole: "member",
+    })
 
     const sha256 = request.sha256.toLowerCase()
 

@@ -18,6 +18,12 @@ export interface IFolderSharing {
   parentName: string | null
 }
 
+export interface IGetFolderSharingCommand {
+  actor: IActor
+  workspaceId: string
+  id: string
+}
+
 @injectable()
 export class GetFolderSharing {
   constructor(
@@ -27,16 +33,16 @@ export class GetFolderSharing {
     @inject(TOKENS.FolderRepository) private readonly repo: IFolderRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    id: string
-  ): Promise<IFolderSharing> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    id,
+  }: IGetFolderSharingCommand): Promise<IFolderSharing> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     const folder = await this.folderAccess.requireManageable(scope, id)
     const grants = await this.repo.findGrants(workspaceId, id)

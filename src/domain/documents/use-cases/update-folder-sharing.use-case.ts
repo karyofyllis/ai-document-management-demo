@@ -14,6 +14,13 @@ export interface IUpdateFolderSharingRequest {
   grants: IDocumentGrant[]
 }
 
+export interface IUpdateFolderSharingCommand {
+  actor: IActor
+  workspaceId: string
+  id: string
+  request: IUpdateFolderSharingRequest
+}
+
 // Stops inheriting and cascades to every inheriting folder and document below
 @injectable()
 export class UpdateFolderSharing {
@@ -26,17 +33,17 @@ export class UpdateFolderSharing {
     private readonly workspaceRepo: IWorkspaceRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    id: string,
-    request: IUpdateFolderSharingRequest
-  ) {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    id,
+    request,
+  }: IUpdateFolderSharingCommand) {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     await this.folderAccess.requireManageable(scope, id)
     const grants = await validateGrants(

@@ -54,7 +54,7 @@ describe("ReconcileDocuments", () => {
     await addDocument("d", "ready", minutesAgo(60))
     await addDocument("e", "failed", minutesAgo(60))
 
-    const requeued = await useCase.execute(now)
+    const requeued = await useCase.execute({ now })
 
     expect(requeued).toEqual(["a", "b"])
     expect(queue.requeued.map((j) => j.documentId)).toEqual(["a", "b"])
@@ -68,7 +68,7 @@ describe("ReconcileDocuments", () => {
     storage.put(stored.r2Key, 100)
     storage.put(partial.r2Key, 40)
 
-    const requeued = await useCase.execute(now)
+    const requeued = await useCase.execute({ now })
 
     expect(requeued).toEqual(["f"])
   })

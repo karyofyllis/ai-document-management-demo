@@ -50,12 +50,22 @@ describe("folders", () => {
     userId: string,
     name: string,
     parentId: string | null = null
-  ) => await createFolder.execute(makeActor(userId), "ws-1", { name, parentId })
+  ) =>
+    await createFolder.execute({
+      actor: makeActor(userId),
+      workspaceId: "ws-1",
+      request: { name, parentId },
+    })
 
   const restrict = async (folderId: string, grants: IDocumentGrant[] = []) =>
-    await shareFolder.execute(makeActor("alice"), "ws-1", folderId, {
-      visibility: "restricted",
-      grants,
+    await shareFolder.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: folderId,
+      request: {
+        visibility: "restricted",
+        grants,
+      },
     })
 
   const addDocument = async (id: string, folderId: string | null) => {
@@ -75,12 +85,21 @@ describe("folders", () => {
   }
 
   const documentIds = async (userId: string, folderId: string | null) =>
-    (await listDocuments.execute(makeActor(userId), "ws-1", folderId)).map(
-      (d) => d.id
-    )
+    (
+      await listDocuments.execute({
+        actor: makeActor(userId),
+        workspaceId: "ws-1",
+        folderId,
+      })
+    ).map((d) => d.id)
 
   const folderNames = async (userId: string) =>
-    (await listFolders.execute(makeActor(userId), "ws-1"))
+    (
+      await listFolders.execute({
+        actor: makeActor(userId),
+        workspaceId: "ws-1",
+      })
+    )
       .map((f) => f.name)
       .toSorted()
 
@@ -166,9 +185,14 @@ describe("folders", () => {
   it("keeps a document's own sharing when the folder changes, until reset", async () => {
     const hr = await create("alice", "HR")
     await addDocument("hr-doc", hr.id)
-    await shareDocument.execute(makeActor("alice"), "ws-1", "hr-doc", {
-      visibility: "restricted",
-      grants: [readFor("bob")],
+    await shareDocument.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "hr-doc",
+      request: {
+        visibility: "restricted",
+        grants: [readFor("bob")],
+      },
     })
 
     await restrict(hr.id)
@@ -176,7 +200,11 @@ describe("folders", () => {
     expect(await documentIds("bob", hr.id)).toEqual(["hr-doc"])
     expect(await documentIds("vera", null)).not.toContain("hr-doc")
 
-    await resetDocument.execute(makeActor("alice"), "ws-1", "hr-doc")
+    await resetDocument.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "hr-doc",
+    })
 
     await expect(documentIds("bob", hr.id)).rejects.toMatchObject({
       status: 404,
@@ -189,12 +217,20 @@ describe("folders", () => {
     await addDocument("hidden-doc", contracts.id)
     await addDocument("shared-doc", contracts.id)
     await restrict(hr.id)
-    await shareDocument.execute(makeActor("alice"), "ws-1", "shared-doc", {
-      visibility: "restricted",
-      grants: [readFor("bob")],
+    await shareDocument.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "shared-doc",
+      request: {
+        visibility: "restricted",
+        grants: [readFor("bob")],
+      },
     })
 
-    const folders = await listFolders.execute(makeActor("bob"), "ws-1")
+    const folders = await listFolders.execute({
+      actor: makeActor("bob"),
+      workspaceId: "ws-1",
+    })
 
     expect(folders.map((f) => [f.name, f.canRead])).toEqual([
       ["HR", false],
@@ -208,16 +244,25 @@ describe("folders", () => {
     const hr = await create("alice", "HR")
     const open = await create("alice", "Open", hr.id)
     await addDocument("open-doc", open.id)
-    await shareFolder.execute(makeActor("alice"), "ws-1", open.id, {
-      visibility: "workspace",
-      grants: [],
+    await shareFolder.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: open.id,
+      request: {
+        visibility: "workspace",
+        grants: [],
+      },
     })
 
     await restrict(hr.id)
 
     expect(await documentIds("bob", open.id)).toEqual(["open-doc"])
 
-    await resetFolder.execute(makeActor("alice"), "ws-1", open.id)
+    await resetFolder.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: open.id,
+    })
 
     await expect(documentIds("bob", open.id)).rejects.toMatchObject({
       status: 404,
@@ -228,12 +273,22 @@ describe("folders", () => {
     const hr = await create("alice", "HR")
     await restrict(hr.id)
 
-    await moveDocument.execute(makeActor("alice"), "ws-1", "public-doc", hr.id)
+    await moveDocument.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "public-doc",
+      folderId: hr.id,
+    })
 
     expect(await documentIds("bob", null)).toEqual([])
     expect(await documentIds("alice", hr.id)).toEqual(["public-doc"])
 
-    await moveDocument.execute(makeActor("alice"), "ws-1", "public-doc", null)
+    await moveDocument.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "public-doc",
+      folderId: null,
+    })
 
     expect(await documentIds("bob", null)).toEqual([])
   })
@@ -241,12 +296,12 @@ describe("folders", () => {
   it("keeps custom sharing when a document moves into a folder", async () => {
     const team = await create("alice", "Team")
 
-    await moveDocument.execute(
-      makeActor("alice"),
-      "ws-1",
-      "secret-doc",
-      team.id
-    )
+    await moveDocument.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "secret-doc",
+      folderId: team.id,
+    })
 
     expect(await documentIds("bob", team.id)).toEqual([])
     expect(await documentIds("alice", team.id)).toEqual(["secret-doc"])
@@ -256,16 +311,31 @@ describe("folders", () => {
     const hr = await create("alice", "HR")
     await restrict(hr.id, [readFor("bob")])
     await addDocument("bob-doc", null)
-    await shareDocument.execute(makeActor("alice"), "ws-1", "bob-doc", {
-      visibility: "workspace",
-      grants: [{ subjectType: "user", subjectId: "bob", access: "manage" }],
+    await shareDocument.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "bob-doc",
+      request: {
+        visibility: "workspace",
+        grants: [{ subjectType: "user", subjectId: "bob", access: "manage" }],
+      },
     })
 
     await expect(
-      moveDocument.execute(makeActor("bob"), "ws-1", "bob-doc", hr.id)
+      moveDocument.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        documentId: "bob-doc",
+        folderId: hr.id,
+      })
     ).rejects.toMatchObject({ status: 403 })
     await expect(
-      moveDocument.execute(makeActor("vera"), "ws-1", "public-doc", hr.id)
+      moveDocument.execute({
+        actor: makeActor("vera"),
+        workspaceId: "ws-1",
+        documentId: "public-doc",
+        folderId: hr.id,
+      })
     ).rejects.toMatchObject({ status: 403 })
   })
 
@@ -276,7 +346,12 @@ describe("folders", () => {
     await addDocument("sub-doc", sub.id)
     await restrict(hr.id)
 
-    await moveFolder.execute(makeActor("alice"), "ws-1", team.id, hr.id)
+    await moveFolder.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: team.id,
+      parentId: hr.id,
+    })
 
     expect(await folderNames("bob")).toEqual([])
     expect(await documentIds("alice", sub.id)).toEqual(["sub-doc"])
@@ -287,10 +362,20 @@ describe("folders", () => {
     const b = await create("alice", "B", a.id)
 
     await expect(
-      moveFolder.execute(makeActor("alice"), "ws-1", a.id, b.id)
+      moveFolder.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        id: a.id,
+        parentId: b.id,
+      })
     ).rejects.toMatchObject({ status: 400 })
     await expect(
-      moveFolder.execute(makeActor("alice"), "ws-1", a.id, a.id)
+      moveFolder.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        id: a.id,
+        parentId: a.id,
+      })
     ).rejects.toMatchObject({ status: 400 })
   })
 
@@ -309,17 +394,30 @@ describe("folders", () => {
   it("deletes only empty folders, counting documents the user cannot see", async () => {
     const hr = await create("bob", "HR")
     await addDocument("alice-secret", hr.id)
-    await shareDocument.execute(makeActor("alice"), "ws-1", "alice-secret", {
-      visibility: "restricted",
-      grants: [],
+    await shareDocument.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "alice-secret",
+      request: {
+        visibility: "restricted",
+        grants: [],
+      },
     })
 
     await expect(
-      deleteFolder.execute(makeActor("bob"), "ws-1", hr.id)
+      deleteFolder.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        id: hr.id,
+      })
     ).rejects.toMatchObject({ status: 409 })
 
     const empty = await create("bob", "Empty")
-    await deleteFolder.execute(makeActor("bob"), "ws-1", empty.id)
+    await deleteFolder.execute({
+      actor: makeActor("bob"),
+      workspaceId: "ws-1",
+      id: empty.id,
+    })
 
     expect(await folderNames("bob")).toEqual(["HR"])
   })
@@ -328,16 +426,35 @@ describe("folders", () => {
     const hr = await create("alice", "HR")
 
     await expect(
-      renameFolder.execute(makeActor("bob"), "ws-1", hr.id, "People")
+      renameFolder.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        id: hr.id,
+        name: "People",
+      })
     ).rejects.toMatchObject({ status: 403 })
     await expect(
-      renameFolder.execute(makeActor("mallory"), "ws-1", hr.id, "People")
+      renameFolder.execute({
+        actor: makeActor("mallory"),
+        workspaceId: "ws-1",
+        id: hr.id,
+        name: "People",
+      })
     ).rejects.toMatchObject({ status: 404 })
     await expect(
-      listDocuments.execute(makeActor("bob"), "ws-1", "not-a-uuid")
+      listDocuments.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        folderId: "not-a-uuid",
+      })
     ).rejects.toMatchObject({ status: 404 })
 
-    await renameFolder.execute(makeActor("alice"), "ws-1", hr.id, "People")
+    await renameFolder.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      id: hr.id,
+      name: "People",
+    })
 
     expect(await folderNames("bob")).toEqual(["People"])
   })

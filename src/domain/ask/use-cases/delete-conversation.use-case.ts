@@ -6,6 +6,12 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IDeleteConversationCommand {
+  actor: IActor
+  workspaceId: string
+  id: string
+}
+
 @injectable()
 export class DeleteConversation {
   constructor(
@@ -15,12 +21,12 @@ export class DeleteConversation {
     private readonly repo: IConversationRepository
   ) {}
 
-  async execute(actor: IActor, workspaceId: string, id: string) {
-    const scope = await this.allowedDocuments.execute(
+  async execute({ actor, workspaceId, id }: IDeleteConversationCommand) {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
     if (!isConversationId(id)) {
       throw new AppError("NOT_FOUND", 404, "Conversation not found")
     }

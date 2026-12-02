@@ -38,10 +38,14 @@ describe("AskQuestion", () => {
     conversationId = makeConversationId(`chat-${userId}`),
     messageId = "m-1"
   ) =>
-    useCase.execute(makeActor(userId), "ws-1", {
-      conversationId,
-      messageId,
-      question,
+    useCase.execute({
+      actor: makeActor(userId),
+      workspaceId: "ws-1",
+      input: {
+        conversationId,
+        messageId,
+        question,
+      },
     })
 
   beforeEach(async () => {
@@ -227,16 +231,16 @@ describe("AskQuestion", () => {
 
     it("saves the partial answer as stopped when the request is aborted", async () => {
       const controller = new AbortController()
-      const answer = await useCase.execute(
-        makeActor("bob"),
-        "ws-1",
-        {
+      const answer = await useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        input: {
           conversationId: makeConversationId("chat-bob"),
           messageId: "m-1",
           question: "holiday",
         },
-        controller.signal
-      )
+        abortSignal: controller.signal,
+      })
 
       for await (const part of answer.textStream) {
         expect(part).toBe("The answer ")

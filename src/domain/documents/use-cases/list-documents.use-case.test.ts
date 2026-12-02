@@ -9,7 +9,9 @@ describe("ListDocuments", () => {
   let useCase: ListDocuments
 
   const idsFor = async (userId: string) =>
-    (await useCase.execute(makeActor(userId), "ws-1")).map((d) => d.id)
+    (
+      await useCase.execute({ actor: makeActor(userId), workspaceId: "ws-1" })
+    ).map((d) => d.id)
 
   beforeEach(async () => {
     const fixture = await makeAclFixture()
@@ -43,17 +45,22 @@ describe("ListDocuments", () => {
   })
 
   it("flags which documents the reader can manage", async () => {
-    const documents = await useCase.execute(makeActor("alice"), "ws-1")
+    const documents = await useCase.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+    })
 
     expect(documents.every((d) => d.canManage)).toBe(true)
-    expect((await useCase.execute(makeActor("bob"), "ws-1"))[0].canManage).toBe(
-      false
-    )
+    expect(
+      (
+        await useCase.execute({ actor: makeActor("bob"), workspaceId: "ws-1" })
+      )[0].canManage
+    ).toBe(false)
   })
 
   it("returns 404 for a non-member", async () => {
     await expect(
-      useCase.execute(makeActor("mallory"), "ws-1")
+      useCase.execute({ actor: makeActor("mallory"), workspaceId: "ws-1" })
     ).rejects.toMatchObject({ status: 404 })
   })
 })

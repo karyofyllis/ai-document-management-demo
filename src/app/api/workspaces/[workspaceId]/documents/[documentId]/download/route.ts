@@ -16,12 +16,12 @@ export async function GET(
     const disposition = DispositionSchema.parse(
       new URL(req.url).searchParams.get("disposition")
     )
-    const url = await resolve(GetDownloadUrl).execute(
+    const url = await resolve(GetDownloadUrl).execute({
       actor,
       workspaceId,
       documentId,
-      disposition
-    )
+      disposition,
+    })
 
     return Response.json(
       { url },

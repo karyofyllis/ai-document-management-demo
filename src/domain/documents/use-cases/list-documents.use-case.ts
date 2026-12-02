@@ -6,6 +6,12 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IListDocumentsCommand {
+  actor: IActor
+  workspaceId: string
+  folderId?: string | null
+}
+
 @injectable()
 export class ListDocuments {
   constructor(
@@ -17,16 +23,16 @@ export class ListDocuments {
   ) {}
 
   // null = workspace root. A folder on the path to a shared document can be opened
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    folderId: string | null = null
-  ): Promise<IReadableDocument[]> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    folderId = null,
+  }: IListDocumentsCommand): Promise<IReadableDocument[]> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     if (folderId) await this.folderAccess.requireVisible(scope, folderId)
 

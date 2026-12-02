@@ -8,6 +8,11 @@ export interface ICreateWorkspaceRequest {
   name: string
 }
 
+export interface ICreateWorkspaceCommand {
+  actor: IActor
+  request: ICreateWorkspaceRequest
+}
+
 @injectable()
 export class CreateWorkspace {
   constructor(
@@ -15,10 +20,10 @@ export class CreateWorkspace {
     private readonly repo: IWorkspaceRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    request: ICreateWorkspaceRequest
-  ): Promise<IWorkspace> {
+  async execute({
+    actor,
+    request,
+  }: ICreateWorkspaceCommand): Promise<IWorkspace> {
     const name = request.name.trim()
     const slug = toSlug(name)
 

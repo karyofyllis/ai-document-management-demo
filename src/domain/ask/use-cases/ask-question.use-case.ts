@@ -53,6 +53,13 @@ async function* single(text: string) {
   yield text
 }
 
+export interface IAskQuestionCommand {
+  actor: IActor
+  workspaceId: string
+  input: IAskInput
+  abortSignal?: AbortSignal
+}
+
 @injectable()
 export class AskQuestion {
   constructor(
@@ -70,17 +77,17 @@ export class AskQuestion {
     private readonly conversationRepo: IConversationRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    input: IAskInput,
-    abortSignal?: AbortSignal
-  ): Promise<IAskAnswer> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    input,
+    abortSignal,
+  }: IAskQuestionCommand): Promise<IAskAnswer> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     if (!isConversationId(input.conversationId) || !input.messageId) {
       throw new AppError("BAD_REQUEST", 400, "Invalid conversation")

@@ -10,11 +10,11 @@ export async function POST(
   try {
     const { workspaceId, documentId } = await params
     const actor = await requireActor()
-    const document = await resolve(CompleteUpload).execute(
+    const document = await resolve(CompleteUpload).execute({
       actor,
       workspaceId,
-      documentId
-    )
+      documentId,
+    })
 
     return Response.json({ documentId: document.id, status: document.status })
   } catch (error) {

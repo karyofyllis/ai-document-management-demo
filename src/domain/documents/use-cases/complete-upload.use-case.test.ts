@@ -54,8 +54,16 @@ describe("CompleteUpload", () => {
   it("enqueues processing once the object is stored", async () => {
     storage.put(document.r2Key, 500)
 
-    await useCase.execute(makeActor("member"), "ws-1", "doc-1")
-    await useCase.execute(makeActor("member"), "ws-1", "doc-1")
+    await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      documentId: "doc-1",
+    })
+    await useCase.execute({
+      actor: makeActor("member"),
+      workspaceId: "ws-1",
+      documentId: "doc-1",
+    })
 
     expect([...queue.jobs.values()]).toEqual([
       { documentId: "doc-1", workspaceId: "ws-1" },
@@ -64,7 +72,11 @@ describe("CompleteUpload", () => {
 
   it("fails when the object is missing", async () => {
     await expect(
-      useCase.execute(makeActor("member"), "ws-1", "doc-1")
+      useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-1",
+        documentId: "doc-1",
+      })
     ).rejects.toMatchObject({ status: 409 })
 
     expect(queue.jobs.size).toBe(0)
@@ -74,7 +86,11 @@ describe("CompleteUpload", () => {
     storage.put(document.r2Key, 499)
 
     await expect(
-      useCase.execute(makeActor("member"), "ws-1", "doc-1")
+      useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-1",
+        documentId: "doc-1",
+      })
     ).rejects.toMatchObject({ status: 400 })
   })
 
@@ -82,7 +98,11 @@ describe("CompleteUpload", () => {
     storage.put(document.r2Key, 500)
 
     await expect(
-      useCase.execute(makeActor("viewer"), "ws-1", "doc-1")
+      useCase.execute({
+        actor: makeActor("viewer"),
+        workspaceId: "ws-1",
+        documentId: "doc-1",
+      })
     ).rejects.toMatchObject({ status: 403 })
   })
 
@@ -90,7 +110,11 @@ describe("CompleteUpload", () => {
     storage.put(document.r2Key, 500)
 
     await expect(
-      useCase.execute(makeActor("member"), "ws-2", "doc-1")
+      useCase.execute({
+        actor: makeActor("member"),
+        workspaceId: "ws-2",
+        documentId: "doc-1",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 })

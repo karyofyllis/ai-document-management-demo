@@ -10,7 +10,10 @@ export async function POST(
   try {
     const { invitationId } = await params
     const actor = await requireActor()
-    const result = await resolve(AcceptInvitation).execute(actor, invitationId)
+    const result = await resolve(AcceptInvitation).execute({
+      actor,
+      invitationId,
+    })
 
     return Response.json(result)
   } catch (error) {

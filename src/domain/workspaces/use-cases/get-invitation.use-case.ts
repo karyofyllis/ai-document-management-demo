@@ -8,6 +8,11 @@ import { IInvitationRepository } from "@/domain/workspaces/ports/invitation.repo
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IGetInvitationCommand {
+  actor: IActor
+  invitationId: string
+}
+
 @injectable()
 export class GetInvitation {
   constructor(
@@ -16,7 +21,10 @@ export class GetInvitation {
   ) {}
 
   // Only the invited user sees an open invitation; everything else is a 404
-  async execute(actor: IActor, invitationId: string): Promise<IInvitation> {
+  async execute({
+    actor,
+    invitationId,
+  }: IGetInvitationCommand): Promise<IInvitation> {
     const invitation = await this.invitationRepo.findById(invitationId)
 
     const isForActor =

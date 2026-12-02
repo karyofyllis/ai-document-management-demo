@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: TParams) {
   try {
     const { workspaceId } = await params
     const actor = await requireActor()
-    const folders = await resolve(ListFolders).execute(actor, workspaceId)
+    const folders = await resolve(ListFolders).execute({ actor, workspaceId })
 
     return Response.json(
       { folders: folders.map(FolderPresenter.toItem) },
@@ -28,11 +28,11 @@ export async function POST(req: Request, { params }: TParams) {
     const { workspaceId } = await params
     const actor = await requireActor()
     const input = await parseBody(req, CreateFolderSchema)
-    const folder = await resolve(CreateFolder).execute(
+    const folder = await resolve(CreateFolder).execute({
       actor,
       workspaceId,
-      input
-    )
+      request: input,
+    })
 
     return Response.json({ id: folder.id }, { status: 201 })
   } catch (error) {

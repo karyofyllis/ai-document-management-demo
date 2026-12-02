@@ -11,10 +11,10 @@ export async function GET(
   try {
     const { workspaceId } = await params
     const actor = await requireActor()
-    const conversations = await resolve(ListConversations).execute(
+    const conversations = await resolve(ListConversations).execute({
       actor,
-      workspaceId
-    )
+      workspaceId,
+    })
 
     return Response.json(
       { conversations: conversations.map(AskPresenter.toConversationItem) },

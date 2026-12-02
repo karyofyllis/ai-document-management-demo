@@ -8,6 +8,12 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface ICompleteUploadCommand {
+  actor: IActor
+  workspaceId: string
+  documentId: string
+}
+
 @injectable()
 export class CompleteUpload {
   constructor(
@@ -20,16 +26,16 @@ export class CompleteUpload {
     private readonly queue: IDocumentQueueGateway
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    documentId: string
-  ): Promise<IDocument> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    documentId,
+  }: ICompleteUploadCommand): Promise<IDocument> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "member"
-    )
+      minRole: "member",
+    })
 
     const document = await this.repo.findReadable(scope, documentId)
     if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")

@@ -13,11 +13,11 @@ export async function GET(
   try {
     const { workspaceId, documentId } = await params
     const actor = await requireActor()
-    const thumbnail = await resolve(GetThumbnail).execute(
+    const thumbnail = await resolve(GetThumbnail).execute({
       actor,
       workspaceId,
-      documentId
-    )
+      documentId,
+    })
 
     const etag = `"${thumbnail.version}"`
 

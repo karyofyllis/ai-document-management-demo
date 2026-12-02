@@ -19,6 +19,12 @@ export interface IDocumentSharing {
   folderName: string | null
 }
 
+export interface IGetDocumentSharingCommand {
+  actor: IActor
+  workspaceId: string
+  documentId: string
+}
+
 @injectable()
 export class GetDocumentSharing {
   constructor(
@@ -30,16 +36,16 @@ export class GetDocumentSharing {
     private readonly folderRepo: IFolderRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    documentId: string
-  ): Promise<IDocumentSharing> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    documentId,
+  }: IGetDocumentSharingCommand): Promise<IDocumentSharing> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     const document = await this.repo.findReadable(scope, documentId)
     if (!document) throw new AppError("NOT_FOUND", 404, "Document not found")

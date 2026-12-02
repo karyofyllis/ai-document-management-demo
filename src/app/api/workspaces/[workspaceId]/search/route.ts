@@ -21,11 +21,11 @@ export async function GET(
       throw new AppError("BAD_REQUEST", 400, "Search needs 1 to 100 characters")
     }
 
-    const results = await resolve(SearchItems).execute(
+    const results = await resolve(SearchItems).execute({
       actor,
       workspaceId,
-      query.data
-    )
+      query: query.data,
+    })
 
     return Response.json(
       { results: SearchPresenter.toResults(workspaceId, results) },

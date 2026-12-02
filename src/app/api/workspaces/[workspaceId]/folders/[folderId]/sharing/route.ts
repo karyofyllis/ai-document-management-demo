@@ -12,11 +12,11 @@ export async function GET(_req: Request, { params }: TParams) {
   try {
     const { workspaceId, folderId } = await params
     const actor = await requireActor()
-    const sharing = await resolve(GetFolderSharing).execute(
+    const sharing = await resolve(GetFolderSharing).execute({
       actor,
       workspaceId,
-      folderId
-    )
+      id: folderId,
+    })
 
     return Response.json(sharing, {
       headers: { "Cache-Control": "private, no-store" },
@@ -33,12 +33,12 @@ export async function PUT(req: Request, { params }: TParams) {
     const actor = await requireActor()
     const input = await parseBody(req, ShareDocumentSchema)
 
-    await resolve(UpdateFolderSharing).execute(
+    await resolve(UpdateFolderSharing).execute({
       actor,
       workspaceId,
-      folderId,
-      input
-    )
+      id: folderId,
+      request: input,
+    })
 
     return new Response(null, { status: 204 })
   } catch (error) {
@@ -52,7 +52,11 @@ export async function DELETE(_req: Request, { params }: TParams) {
     const { workspaceId, folderId } = await params
     const actor = await requireActor()
 
-    await resolve(ResetFolderSharing).execute(actor, workspaceId, folderId)
+    await resolve(ResetFolderSharing).execute({
+      actor,
+      workspaceId,
+      id: folderId,
+    })
 
     return new Response(null, { status: 204 })
   } catch (error) {

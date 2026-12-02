@@ -27,7 +27,10 @@ describe("AcceptInvitation", () => {
   })
 
   it("adds the invited user to the workspace", async () => {
-    const result = await useCase.execute(makeActor("bob"), "inv-1")
+    const result = await useCase.execute({
+      actor: makeActor("bob"),
+      invitationId: "inv-1",
+    })
 
     expect(result.workspaceId).toBe("ws-1")
     expect(invitationRepo.accepted).toEqual([
@@ -37,7 +40,7 @@ describe("AcceptInvitation", () => {
 
   it("returns 404 for someone else's invitation", async () => {
     await expect(
-      useCase.execute(makeActor("eve"), "inv-1")
+      useCase.execute({ actor: makeActor("eve"), invitationId: "inv-1" })
     ).rejects.toMatchObject({ status: 404 })
 
     expect(invitationRepo.accepted).toHaveLength(0)
@@ -47,7 +50,7 @@ describe("AcceptInvitation", () => {
     invitationRepo.invitations[0].expiresAt = new Date(Date.now() - 1)
 
     await expect(
-      useCase.execute(makeActor("bob"), "inv-1")
+      useCase.execute({ actor: makeActor("bob"), invitationId: "inv-1" })
     ).rejects.toMatchObject({ status: 404 })
   })
 
@@ -55,7 +58,7 @@ describe("AcceptInvitation", () => {
     invitationRepo.invitations[0].status = "accepted"
 
     await expect(
-      useCase.execute(makeActor("bob"), "inv-1")
+      useCase.execute({ actor: makeActor("bob"), invitationId: "inv-1" })
     ).rejects.toMatchObject({ status: 404 })
   })
 })

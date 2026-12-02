@@ -26,7 +26,7 @@ export async function POST(
     const input = await parseBody(req, RequestUploadSchema)
     const { document, upload, deduplicated } = await resolve(
       RequestUpload
-    ).execute(actor, workspaceId, input, key.data)
+    ).execute({ actor, workspaceId, request: input, idempotencyKey: key.data })
 
     return Response.json(
       {

@@ -33,6 +33,8 @@ drizzle/           # Migrations (root)
 ## Rules
 
 - `domain` imports nothing from outer layers. `ui` and `app` never import `infrastructure`. `worker` never imports `ui`, `app` or React code in `shared/`.
+- `execute` takes one object, typed `I{UseCase}Command` and declared above the class, destructured in the signature:
+  `execute({ actor, workspaceId, documentId }: IGetDocumentCommand)`. No positional arguments.
 - Authorization and tenant checks live in **use cases** (`requireMember`, `AllowedDocuments`).
 - Every repository method that reads tenant data takes `workspaceId`.
 - Dependency injection is **Inversify** with annotations; never `new` a use case, repository or gateway outside tests.

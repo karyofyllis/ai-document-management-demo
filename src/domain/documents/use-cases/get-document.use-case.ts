@@ -6,6 +6,12 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IGetDocumentCommand {
+  actor: IActor
+  workspaceId: string
+  documentId: string
+}
+
 // One document for the viewer page
 @injectable()
 export class GetDocument {
@@ -16,16 +22,16 @@ export class GetDocument {
     private readonly repo: IDocumentRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    documentId: string
-  ): Promise<IReadableDocument> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    documentId,
+  }: IGetDocumentCommand): Promise<IReadableDocument> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     // Not allowed looks the same as missing
     const document = await this.repo.findReadable(scope, documentId)

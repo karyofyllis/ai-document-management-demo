@@ -19,6 +19,12 @@ export interface ISearchResults {
 
 const normalize = (text: string) => text.normalize("NFKC").toLocaleLowerCase()
 
+export interface ISearchItemsCommand {
+  actor: IActor
+  workspaceId: string
+  query: string
+}
+
 // Names only, across the whole workspace; content search is Ask's job
 @injectable()
 export class SearchItems {
@@ -30,16 +36,16 @@ export class SearchItems {
     private readonly repo: IDocumentRepository
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    query: string
-  ): Promise<ISearchResults> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    query,
+  }: ISearchItemsCommand): Promise<ISearchResults> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
     const term = normalize(query.trim())
     if (!term) return { folders: [], documents: [], tree: [] }
 

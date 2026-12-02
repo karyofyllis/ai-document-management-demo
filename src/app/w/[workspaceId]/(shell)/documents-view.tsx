@@ -26,8 +26,8 @@ export async function DocumentsView({
   const load = async () => {
     try {
       return await Promise.all([
-        resolve(ListFolders).execute(actor, workspaceId),
-        resolve(ListDocuments).execute(actor, workspaceId, folderId),
+        resolve(ListFolders).execute({ actor, workspaceId }),
+        resolve(ListDocuments).execute({ actor, workspaceId, folderId }),
       ])
     } catch (error) {
       if (error instanceof AppError && error.status === 404) notFound()

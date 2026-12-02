@@ -34,16 +34,21 @@ describe("UpdateDocumentSharing", () => {
   })
 
   it("lets the uploader restrict a document and share it", async () => {
-    await useCase.execute(makeActor("alice"), "ws-1", "public-doc", {
-      visibility: "restricted",
-      grants: [readFor("bob")],
+    await useCase.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "public-doc",
+      request: {
+        visibility: "restricted",
+        grants: [readFor("bob")],
+      },
     })
 
-    const sharing = await getSharing.execute(
-      makeActor("alice"),
-      "ws-1",
-      "public-doc"
-    )
+    const sharing = await getSharing.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      documentId: "public-doc",
+    })
 
     expect(sharing.visibility).toBe("restricted")
     expect(sharing.grants).toEqual([readFor("bob")])
@@ -51,9 +56,14 @@ describe("UpdateDocumentSharing", () => {
 
   it("replaces the previous grants", async () => {
     const share = (grants: IDocumentGrant[]) =>
-      useCase.execute(makeActor("alice"), "ws-1", "secret-doc", {
-        visibility: "restricted",
-        grants,
+      useCase.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+        request: {
+          visibility: "restricted",
+          grants,
+        },
       })
 
     await share([readFor("bob")])
@@ -68,45 +78,74 @@ describe("UpdateDocumentSharing", () => {
     ])
 
     await expect(
-      useCase.execute(makeActor("bob"), "ws-1", "secret-doc", {
-        visibility: "workspace",
-        grants: [],
+      useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+        request: {
+          visibility: "workspace",
+          grants: [],
+        },
       })
     ).resolves.toBeUndefined()
   })
 
   it("returns 403 to a reader without manage access", async () => {
     await expect(
-      useCase.execute(makeActor("bob"), "ws-1", "public-doc", {
-        visibility: "restricted",
-        grants: [],
+      useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        documentId: "public-doc",
+        request: {
+          visibility: "restricted",
+          grants: [],
+        },
       })
     ).rejects.toMatchObject({ status: 403 })
     await expect(
-      getSharing.execute(makeActor("bob"), "ws-1", "public-doc")
+      getSharing.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        documentId: "public-doc",
+      })
     ).rejects.toMatchObject({ status: 403 })
   })
 
   it("returns 404 to a member who cannot read the document", async () => {
     await expect(
-      useCase.execute(makeActor("bob"), "ws-1", "secret-doc", {
-        visibility: "workspace",
-        grants: [],
+      useCase.execute({
+        actor: makeActor("bob"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+        request: {
+          visibility: "workspace",
+          grants: [],
+        },
       })
     ).rejects.toMatchObject({ status: 404 })
   })
 
   it("rejects users outside the workspace and unknown roles", async () => {
     await expect(
-      useCase.execute(makeActor("alice"), "ws-1", "secret-doc", {
-        visibility: "restricted",
-        grants: [readFor("mallory")],
+      useCase.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+        request: {
+          visibility: "restricted",
+          grants: [readFor("mallory")],
+        },
       })
     ).rejects.toMatchObject({ status: 400 })
     await expect(
-      useCase.execute(makeActor("alice"), "ws-1", "secret-doc", {
-        visibility: "restricted",
-        grants: [{ subjectType: "role", subjectId: "root", access: "read" }],
+      useCase.execute({
+        actor: makeActor("alice"),
+        workspaceId: "ws-1",
+        documentId: "secret-doc",
+        request: {
+          visibility: "restricted",
+          grants: [{ subjectType: "role", subjectId: "root", access: "read" }],
+        },
       })
     ).rejects.toMatchObject({ status: 400 })
   })

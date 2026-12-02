@@ -8,7 +8,7 @@ import { CreateWorkspaceSchema } from "@/ui/workspaces/schemas/create-workspace.
 export async function GET() {
   try {
     const actor = await requireActor()
-    const workspaces = await resolve(ListMyWorkspaces).execute(actor)
+    const workspaces = await resolve(ListMyWorkspaces).execute({ actor })
 
     return Response.json({ workspaces })
   } catch (error) {
@@ -20,7 +20,10 @@ export async function POST(req: Request) {
   try {
     const actor = await requireActor()
     const input = await parseBody(req, CreateWorkspaceSchema)
-    const workspace = await resolve(CreateWorkspace).execute(actor, input)
+    const workspace = await resolve(CreateWorkspace).execute({
+      actor,
+      request: input,
+    })
 
     return Response.json({ workspace }, { status: 201 })
   } catch (error) {

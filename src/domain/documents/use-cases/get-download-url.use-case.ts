@@ -9,6 +9,13 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { inject, injectable } from "@/domain/shared/di"
 import { TOKENS } from "@/domain/shared/tokens"
 
+export interface IGetDownloadUrlCommand {
+  actor: IActor
+  workspaceId: string
+  documentId: string
+  disposition?: TContentDisposition
+}
+
 @injectable()
 export class GetDownloadUrl {
   constructor(
@@ -19,17 +26,17 @@ export class GetDownloadUrl {
     @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    documentId: string,
-    disposition: TContentDisposition = "attachment"
-  ): Promise<string> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    documentId,
+    disposition = "attachment",
+  }: IGetDownloadUrlCommand): Promise<string> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     // Not allowed looks the same as missing
     const document = await this.repo.findReadable(scope, documentId)

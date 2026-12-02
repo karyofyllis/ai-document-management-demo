@@ -24,9 +24,13 @@ describe("InviteMember", () => {
   })
 
   it("lets an admin invite a viewer", async () => {
-    const invitation = await useCase.execute(makeActor("admin"), "ws-1", {
-      email: " New@Example.com ",
-      role: "viewer",
+    const invitation = await useCase.execute({
+      actor: makeActor("admin"),
+      workspaceId: "ws-1",
+      request: {
+        email: " New@Example.com ",
+        role: "viewer",
+      },
     })
 
     expect(invitation.email).toBe("new@example.com")
@@ -36,15 +40,23 @@ describe("InviteMember", () => {
 
   it("lets only the owner invite an admin", async () => {
     await expect(
-      useCase.execute(makeActor("admin"), "ws-1", {
-        email: "a@example.com",
-        role: "admin",
+      useCase.execute({
+        actor: makeActor("admin"),
+        workspaceId: "ws-1",
+        request: {
+          email: "a@example.com",
+          role: "admin",
+        },
       })
     ).rejects.toMatchObject({ status: 403 })
 
-    const invitation = await useCase.execute(makeActor("owner"), "ws-1", {
-      email: "a@example.com",
-      role: "admin",
+    const invitation = await useCase.execute({
+      actor: makeActor("owner"),
+      workspaceId: "ws-1",
+      request: {
+        email: "a@example.com",
+        role: "admin",
+      },
     })
 
     expect(invitation.role).toBe("admin")
@@ -52,9 +64,13 @@ describe("InviteMember", () => {
 
   it.each(["member", "viewer"])("forbids a %s from inviting", async (role) => {
     await expect(
-      useCase.execute(makeActor(role), "ws-1", {
-        email: "x@example.com",
-        role: "viewer",
+      useCase.execute({
+        actor: makeActor(role),
+        workspaceId: "ws-1",
+        request: {
+          email: "x@example.com",
+          role: "viewer",
+        },
       })
     ).rejects.toMatchObject({ status: 403 })
 
@@ -63,18 +79,26 @@ describe("InviteMember", () => {
 
   it("returns 404 for a non-member", async () => {
     await expect(
-      useCase.execute(makeActor("stranger"), "ws-1", {
-        email: "x@example.com",
-        role: "viewer",
+      useCase.execute({
+        actor: makeActor("stranger"),
+        workspaceId: "ws-1",
+        request: {
+          email: "x@example.com",
+          role: "viewer",
+        },
       })
     ).rejects.toMatchObject({ status: 404 })
   })
 
   it("rejects inviting an existing member", async () => {
     await expect(
-      useCase.execute(makeActor("owner"), "ws-1", {
-        email: "viewer@example.com",
-        role: "member",
+      useCase.execute({
+        actor: makeActor("owner"),
+        workspaceId: "ws-1",
+        request: {
+          email: "viewer@example.com",
+          role: "member",
+        },
       })
     ).rejects.toMatchObject({ status: 409 })
   })

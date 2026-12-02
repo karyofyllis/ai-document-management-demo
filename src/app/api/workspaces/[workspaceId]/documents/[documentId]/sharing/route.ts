@@ -12,11 +12,11 @@ export async function GET(_req: Request, { params }: TParams) {
   try {
     const { workspaceId, documentId } = await params
     const actor = await requireActor()
-    const sharing = await resolve(GetDocumentSharing).execute(
+    const sharing = await resolve(GetDocumentSharing).execute({
       actor,
       workspaceId,
-      documentId
-    )
+      documentId,
+    })
 
     return Response.json(sharing, {
       headers: { "Cache-Control": "private, no-store" },
@@ -32,12 +32,12 @@ export async function PUT(req: Request, { params }: TParams) {
     const actor = await requireActor()
     const input = await parseBody(req, ShareDocumentSchema)
 
-    await resolve(UpdateDocumentSharing).execute(
+    await resolve(UpdateDocumentSharing).execute({
       actor,
       workspaceId,
       documentId,
-      input
-    )
+      request: input,
+    })
 
     return new Response(null, { status: 204 })
   } catch (error) {
@@ -51,7 +51,11 @@ export async function DELETE(_req: Request, { params }: TParams) {
     const { workspaceId, documentId } = await params
     const actor = await requireActor()
 
-    await resolve(ResetDocumentSharing).execute(actor, workspaceId, documentId)
+    await resolve(ResetDocumentSharing).execute({
+      actor,
+      workspaceId,
+      documentId,
+    })
 
     return new Response(null, { status: 204 })
   } catch (error) {

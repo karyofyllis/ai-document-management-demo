@@ -24,22 +24,38 @@ describe("SearchItems", () => {
   })
 
   it("matches file and folder names, ignoring case", async () => {
-    const results = await useCase.execute(makeActor("alice"), "ws-1", "PUBLIC")
+    const results = await useCase.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      query: "PUBLIC",
+    })
 
     expect(results.documents.map((d) => d.id)).toEqual(["public-doc"])
     expect(results.folders.map((f) => f.name)).toEqual(["Public Docs"])
   })
 
   it("never returns a restricted document the reader cannot see", async () => {
-    const forBob = await useCase.execute(makeActor("bob"), "ws-1", "secret")
-    const forAdmin = await useCase.execute(makeActor("admin"), "ws-1", "secret")
+    const forBob = await useCase.execute({
+      actor: makeActor("bob"),
+      workspaceId: "ws-1",
+      query: "secret",
+    })
+    const forAdmin = await useCase.execute({
+      actor: makeActor("admin"),
+      workspaceId: "ws-1",
+      query: "secret",
+    })
 
     expect(forBob.documents).toEqual([])
     expect(forAdmin.documents.map((d) => d.id)).toEqual(["secret-doc"])
   })
 
   it("returns nothing for a blank query", async () => {
-    const results = await useCase.execute(makeActor("alice"), "ws-1", "   ")
+    const results = await useCase.execute({
+      actor: makeActor("alice"),
+      workspaceId: "ws-1",
+      query: "   ",
+    })
 
     expect(results.documents).toEqual([])
     expect(results.folders).toEqual([])
@@ -47,7 +63,11 @@ describe("SearchItems", () => {
 
   it("returns 404 to members of another workspace", async () => {
     await expect(
-      useCase.execute(makeActor("mallory"), "ws-1", "public")
+      useCase.execute({
+        actor: makeActor("mallory"),
+        workspaceId: "ws-1",
+        query: "public",
+      })
     ).rejects.toMatchObject({ status: 404 })
   })
 })

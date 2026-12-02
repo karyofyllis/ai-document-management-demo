@@ -15,6 +15,12 @@ export interface IThumbnail {
   version: string
 }
 
+export interface IGetThumbnailCommand {
+  actor: IActor
+  workspaceId: string
+  documentId: string
+}
+
 @injectable()
 export class GetThumbnail {
   constructor(
@@ -25,16 +31,16 @@ export class GetThumbnail {
     @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway
   ) {}
 
-  async execute(
-    actor: IActor,
-    workspaceId: string,
-    documentId: string
-  ): Promise<IThumbnail> {
-    const scope = await this.allowedDocuments.execute(
+  async execute({
+    actor,
+    workspaceId,
+    documentId,
+  }: IGetThumbnailCommand): Promise<IThumbnail> {
+    const scope = await this.allowedDocuments.execute({
       actor,
       workspaceId,
-      "viewer"
-    )
+      minRole: "viewer",
+    })
 
     // Not allowed looks the same as missing
     const document = await this.repo.findReadable(scope, documentId)
