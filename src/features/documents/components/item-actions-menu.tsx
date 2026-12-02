@@ -32,12 +32,15 @@ export interface IItemActionsMenuProps {
   item: TBrowserItem
   actions: TItemActions
   className?: string
+  // A custom trigger button (no children); defaults to a small ghost button
+  trigger?: React.ReactElement
 }
 
 export function ItemActionsMenu({
   item,
   actions,
   className,
+  trigger,
 }: IItemActionsMenuProps) {
   const name = item.kind === "folder" ? item.folder.name : item.document.title
 
@@ -47,13 +50,15 @@ export function ItemActionsMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={className}
-            aria-label={`Actions for ${name}`}
-            onClick={(e) => e.stopPropagation()}
-          />
+          trigger ?? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={className}
+              aria-label={`Actions for ${name}`}
+              onClick={(e) => e.stopPropagation()}
+            />
+          )
         }
       >
         <DotsThreeIcon weight="bold" />

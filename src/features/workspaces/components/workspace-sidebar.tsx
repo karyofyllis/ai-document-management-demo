@@ -23,12 +23,15 @@ import {
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
+  SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { RecentChats } from "@/features/ask/components/recent-chats"
 import { TWorkspaceOption } from "@/features/workspaces/data/types"
@@ -70,10 +73,43 @@ export function WorkspaceSidebar({
 
   return (
     <Sidebar>
-      <SidebarHeader className="gap-3 pt-3">
-        <Link href={`/w/${workspaceId}`} className="px-2 py-1">
+      <SidebarHeader className="flex-row items-center justify-between gap-2 px-4 pt-4 pb-3">
+        <Link href={`/w/${workspaceId}`} className="min-w-0">
           <AppLogo inverted />
         </Link>
+        <SidebarTrigger
+          className="rounded-full text-sidebar-foreground hover:bg-white/15 hover:text-sidebar-foreground"
+          aria-label="Collapse sidebar"
+        />
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup className="px-3">
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navItems.map((item) => (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    isActive={isActive(item.href)}
+                    className="h-10 text-[0.9375rem] data-active:font-semibold"
+                    render={<Link href={item.href} />}
+                  >
+                    <item.icon
+                      weight={isActive(item.href) ? "fill" : "regular"}
+                    />
+                    <span>{item.label}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarSeparator className="mx-4 bg-white/15" />
+        <RecentChats workspaceId={workspaceId} />
+      </SidebarContent>
+
+      <SidebarFooter className="p-3">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
@@ -81,7 +117,7 @@ export function WorkspaceSidebar({
                 render={
                   <SidebarMenuButton
                     size="lg"
-                    className="rounded-xl bg-white/10 ring-1 ring-white/15 hover:bg-white/15 data-popup-open:bg-white/15"
+                    className="rounded-2xl bg-white/10 ring-1 ring-white/15 hover:bg-white/15 data-popup-open:bg-white/15"
                   />
                 }
               >
@@ -93,7 +129,7 @@ export function WorkspaceSidebar({
                 </div>
                 <CaretUpDownIcon />
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="min-w-56">
+              <DropdownMenuContent side="top" className="min-w-56">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
                   {workspaces.map((w) => (
@@ -115,32 +151,7 @@ export function WorkspaceSidebar({
             </DropdownMenu>
           </SidebarMenuItem>
         </SidebarMenu>
-      </SidebarHeader>
-
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {navItems.map((item) => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    isActive={isActive(item.href)}
-                    className="h-9 data-active:font-semibold"
-                    render={<Link href={item.href} />}
-                  >
-                    <item.icon
-                      weight={isActive(item.href) ? "fill" : "regular"}
-                    />
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <RecentChats workspaceId={workspaceId} />
-      </SidebarContent>
+      </SidebarFooter>
     </Sidebar>
   )
 }

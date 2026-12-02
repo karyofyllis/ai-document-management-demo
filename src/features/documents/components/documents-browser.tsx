@@ -1,25 +1,16 @@
 "use client"
 
 import {
-  CloudArrowUpIcon,
+  ArrowCircleUpIcon,
+  CaretDownIcon,
+  FolderOpenIcon,
   FolderPlusIcon,
-  ListBulletsIcon,
-  PlusIcon,
-  SquaresFourIcon,
   UploadSimpleIcon,
 } from "@phosphor-icons/react"
 import { SortingState } from "@tanstack/react-table"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Fragment, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -36,7 +27,8 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { BrowserHeader } from "@/features/documents/components/browser-header"
+import { BrowserToolbar } from "@/features/documents/components/browser-toolbar"
 import { DeleteFolderDialog } from "@/features/documents/components/delete-folder-dialog"
 import { DetailsPanel } from "@/features/documents/components/details-panel"
 import { DocumentsGrid } from "@/features/documents/components/documents-grid"
@@ -45,9 +37,9 @@ import {
   FolderNameDialog,
   TFolderNameMode,
 } from "@/features/documents/components/folder-name-dialog"
+import { FolderPanel } from "@/features/documents/components/folder-panel"
 import { MoveDialog } from "@/features/documents/components/move-dialog"
 import { ShareDialog } from "@/features/documents/components/share-dialog"
-import { SortMenu } from "@/features/documents/components/sort-menu"
 import { UploadDropArea } from "@/features/documents/components/upload-drop-area"
 import { UploadTray } from "@/features/documents/components/upload-tray"
 import {
@@ -70,10 +62,7 @@ import {
 import { useViewMode } from "@/features/documents/hooks/use-view-mode"
 import { DocumentPresenter } from "@/features/documents/lib/document.presenter"
 import { UPLOAD_ACCEPT } from "@/features/documents/lib/file-upload"
-import {
-  FolderPresenter,
-  ROOT_NAME,
-} from "@/features/documents/lib/folder.presenter"
+import { FolderPresenter } from "@/features/documents/lib/folder.presenter"
 import { useMediaQuery } from "@/hooks/use-media-query"
 
 const DEFAULT_SORTING: SortingState = [{ id: "name", desc: false }]
@@ -106,7 +95,14 @@ export function DocumentsBrowser({
   const [sorting, setSorting] = useState<SortingState>(DEFAULT_SORTING)
   const inputRef = useRef<HTMLInputElement>(null)
   const isDesktop = useMediaQuery("(min-width: 1024px)")
-  const { viewMode, setViewMode } = useViewMode()
+  const {
+    viewMode,
+    setViewMode,
+    tileSize,
+    setTileSize,
+    isPanelOpen,
+    setPanelOpen,
+  } = useViewMode()
   const { data: folders } = useFoldersQuery(workspaceId, initialFolders)
   const { data: documents, isError } = useDocumentsQuery(
     workspaceId,
@@ -121,7 +117,7 @@ export function DocumentsBrowser({
   const current = folders.find((f) => f.id === folderId) ?? null
   const canAdd = folderId === null ? canAddToRoot : !!current?.canAdd
   const crumbs = FolderPresenter.breadcrumbs(workspaceId, folders, folderId)
-  const folderName = crumbs.at(-1)?.name ?? ROOT_NAME
+  const folderName = crumbs.at(-1)?.name ?? ""
   const isEmpty = rows.length === 0
   const summaryLabel = FolderPresenter.summaryLabel(
     children.length,
@@ -172,10 +168,6 @@ export function DocumentsBrowser({
     e.target.value = ""
   }
 
-  const handleViewModeChange = (value: string[]) => {
-    if (value[0] === "list" || value[0] === "grid") setViewMode(value[0])
-  }
-
   const actions: TItemActions = {
     canMove: canAddToRoot,
     downloadingId,
@@ -190,84 +182,35 @@ export function DocumentsBrowser({
   return (
     <div className="flex gap-6">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            {crumbs.length > 1 && (
-              <Breadcrumb>
-                <BreadcrumbList>
-                  {crumbs.slice(0, -1).map((c, index) => (
-                    <Fragment key={c.id ?? "root"}>
-                      {index > 0 && <BreadcrumbSeparator />}
-                      <BreadcrumbItem>
-                        <BreadcrumbLink render={<Link href={c.href} />}>
-                          {c.name}
-                        </BreadcrumbLink>
-                      </BreadcrumbItem>
-                    </Fragment>
-                  ))}
-                </BreadcrumbList>
-              </Breadcrumb>
-            )}
-            <h1 className="truncate text-2xl font-semibold tracking-tight">
-              {folderName}
-            </h1>
-          </div>
+        <BrowserHeader
+          crumbs={crumbs}
+          folder={current}
+          canAdd={canAdd}
+          actions={actions}
+          onUpload={handleUploadClick}
+          onNewFolder={handleNewFolder}
+        />
+        <input
+          ref={inputRef}
+          type="file"
+          accept={UPLOAD_ACCEPT}
+          multiple
+          hidden
+          onChange={handleInputChange}
+        />
 
-          {canAdd && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="outline" size="lg" />}
-              >
-                New
-                <PlusIcon weight="bold" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-52">
-                <DropdownMenuItem onClick={handleUploadClick}>
-                  <UploadSimpleIcon />
-                  Upload files
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleNewFolder}>
-                  <FolderPlusIcon />
-                  New folder
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <input
-            ref={inputRef}
-            type="file"
-            accept={UPLOAD_ACCEPT}
-            multiple
-            hidden
-            onChange={handleInputChange}
+        {!isEmpty && (
+          <BrowserToolbar
+            sorting={sorting}
+            viewMode={viewMode}
+            tileSize={tileSize}
+            isPanelOpen={isPanelOpen}
+            onSortingChange={setSorting}
+            onViewModeChange={setViewMode}
+            onTileSizeChange={setTileSize}
+            onPanelOpenChange={setPanelOpen}
           />
-        </div>
-
-        <div className="flex items-center justify-between gap-2 border-b pb-2">
-          <SortMenu sorting={sorting} onSortingChange={setSorting} />
-          <ToggleGroup
-            size="sm"
-            spacing={0}
-            value={[viewMode]}
-            onValueChange={handleViewModeChange}
-            aria-label="View"
-          >
-            <ToggleGroupItem
-              value="list"
-              aria-label="List view"
-              className="rounded-full aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-            >
-              <ListBulletsIcon />
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="grid"
-              aria-label="Grid view"
-              className="rounded-full aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-            >
-              <SquaresFourIcon />
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </div>
+        )}
 
         {isError && (
           <p className="text-sm text-destructive">
@@ -282,31 +225,51 @@ export function DocumentsBrowser({
           onFiles={uploads.handleFiles}
         >
           {isEmpty && (
-            <Empty className="h-full rounded-2xl border border-dashed">
+            <Empty className="h-full min-h-[28rem] rounded-2xl border-2 border-dashed border-primary/40 bg-accent/50">
               <EmptyHeader>
-                <EmptyMedia
-                  variant="icon"
-                  className="size-14 rounded-2xl bg-accent text-primary"
-                >
-                  <CloudArrowUpIcon weight="duotone" className="size-7" />
+                <EmptyMedia className="relative mb-2">
+                  <FolderOpenIcon
+                    weight="duotone"
+                    className="size-20 text-primary"
+                    aria-hidden
+                  />
+                  <ArrowCircleUpIcon
+                    weight="fill"
+                    className="absolute -right-1 bottom-0 size-8 rounded-full bg-background text-primary"
+                    aria-hidden
+                  />
                 </EmptyMedia>
-                <EmptyTitle>This folder is empty</EmptyTitle>
+                <EmptyTitle className="text-base">
+                  {canAdd
+                    ? "Get started by adding your first file"
+                    : "Nothing here yet"}
+                </EmptyTitle>
                 <EmptyDescription>
                   {canAdd
-                    ? `Drop files here or use New. PDF, Word or images, up to ${DocumentPresenter.formatSize(maxBytes)} each.`
+                    ? `Drop files anywhere here, or upload them. PDF, Word or images, up to ${DocumentPresenter.formatSize(maxBytes)} each.`
                     : "Files and folders shared with you appear here."}
                 </EmptyDescription>
               </EmptyHeader>
               {canAdd && (
-                <EmptyContent className="flex-row justify-center">
-                  <Button onClick={handleUploadClick}>
-                    <UploadSimpleIcon />
-                    Upload files
-                  </Button>
-                  <Button variant="outline" onClick={handleNewFolder}>
-                    <FolderPlusIcon />
-                    New folder
-                  </Button>
+                <EmptyContent>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={<Button variant="outline" size="lg" />}
+                    >
+                      Upload
+                      <CaretDownIcon />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="min-w-52">
+                      <DropdownMenuItem onClick={handleUploadClick}>
+                        <UploadSimpleIcon />
+                        Upload files
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={handleNewFolder}>
+                        <FolderPlusIcon />
+                        New folder
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </EmptyContent>
               )}
             </Empty>
@@ -327,6 +290,7 @@ export function DocumentsBrowser({
           {!isEmpty && viewMode === "grid" && (
             <DocumentsGrid
               rows={rows}
+              tileSize={tileSize}
               selected={selected}
               actions={actions}
               onSelect={setSelected}
@@ -336,18 +300,27 @@ export function DocumentsBrowser({
         </UploadDropArea>
       </div>
 
-      <aside
-        aria-label="Details"
-        className="sticky top-20 hidden h-fit w-80 shrink-0 rounded-2xl border bg-card shadow-sm lg:block"
-      >
-        <DetailsPanel
-          item={selectedItem}
-          folderName={folderName}
-          summaryLabel={summaryLabel}
-          actions={actions}
-          onClose={() => setSelected(null)}
-        />
-      </aside>
+      {isPanelOpen && (
+        <aside
+          aria-label="Details"
+          className="sticky top-20 hidden h-fit w-80 shrink-0 overflow-hidden rounded-2xl border bg-card shadow-sm lg:block"
+        >
+          {selectedItem && (
+            <DetailsPanel
+              item={selectedItem}
+              actions={actions}
+              onClose={() => setSelected(null)}
+            />
+          )}
+          {!selectedItem && (
+            <FolderPanel
+              folder={current}
+              summaryLabel={summaryLabel}
+              actions={actions}
+            />
+          )}
+        </aside>
+      )}
 
       <Sheet
         open={!isDesktop && selectedItem !== null}
@@ -355,13 +328,13 @@ export function DocumentsBrowser({
       >
         <SheetContent className="overflow-y-auto" showCloseButton={false}>
           <SheetTitle className="sr-only">Details</SheetTitle>
-          <DetailsPanel
-            item={selectedItem}
-            folderName={folderName}
-            summaryLabel={summaryLabel}
-            actions={actions}
-            onClose={() => setSelected(null)}
-          />
+          {selectedItem && (
+            <DetailsPanel
+              item={selectedItem}
+              actions={actions}
+              onClose={() => setSelected(null)}
+            />
+          )}
         </SheetContent>
       </Sheet>
 

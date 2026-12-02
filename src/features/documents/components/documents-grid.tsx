@@ -6,10 +6,18 @@ import { ItemPreview } from "@/features/documents/components/item-preview"
 import { StatusBadge } from "@/features/documents/components/status-badge"
 import { TItemActions, TSelectedItem } from "@/features/documents/data/types"
 import { TBrowserRow } from "@/features/documents/hooks/use-sorted-items"
+import { TTileSize } from "@/features/documents/hooks/use-view-mode"
 import { cn } from "@/lib/utils"
+
+const TILE_COLUMNS: Record<TTileSize, string> = {
+  small: "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]",
+  medium: "grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]",
+  large: "grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]",
+}
 
 export interface IDocumentsGridProps {
   rows: TBrowserRow[]
+  tileSize: TTileSize
   selected: TSelectedItem | null
   actions: TItemActions
   onSelect: (item: TSelectedItem) => void
@@ -18,13 +26,14 @@ export interface IDocumentsGridProps {
 
 export function DocumentsGrid({
   rows,
+  tileSize,
   selected,
   actions,
   onSelect,
   onOpen,
 }: IDocumentsGridProps) {
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6">
+    <ul className={cn("grid gap-x-4 gap-y-6", TILE_COLUMNS[tileSize])}>
       {rows.map((row) => (
         <li key={row.id}>
           <Tile

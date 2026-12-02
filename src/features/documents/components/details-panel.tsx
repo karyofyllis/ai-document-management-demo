@@ -4,9 +4,7 @@ import {
   ArrowsOutCardinalIcon,
   DownloadSimpleIcon,
   EyeIcon,
-  FileTextIcon,
   FolderOpenIcon,
-  InfoIcon,
   LockSimpleIcon,
   PencilSimpleIcon,
   ShareNetworkIcon,
@@ -28,45 +26,13 @@ import { DocumentPresenter } from "@/features/documents/lib/document.presenter"
 import { FolderPresenter } from "@/features/documents/lib/folder.presenter"
 
 export interface IDetailsPanelProps {
-  item: TBrowserItem | null
-  folderName: string
-  summaryLabel: string
+  item: TBrowserItem
   actions: TItemActions
   onClose: () => void
 }
 
-export function DetailsPanel({
-  item,
-  folderName,
-  summaryLabel,
-  actions,
-  onClose,
-}: IDetailsPanelProps) {
-  if (!item) {
-    return (
-      <div className="flex flex-col items-center gap-4 px-6 py-12 text-center">
-        <div className="relative">
-          <FileTextIcon
-            weight="duotone"
-            className="size-20 text-primary/70"
-            aria-hidden
-          />
-          <InfoIcon
-            weight="fill"
-            className="absolute -right-1 -bottom-1 size-8 rounded-full bg-card text-primary"
-            aria-hidden
-          />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Select a file or folder to view details.
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {folderName} · {summaryLabel}
-        </p>
-      </div>
-    )
-  }
-
+// The right panel for the selected file or folder
+export function DetailsPanel({ item, actions, onClose }: IDetailsPanelProps) {
   return (
     <div className="flex flex-col gap-5 p-5">
       <div className="flex items-start gap-2">
