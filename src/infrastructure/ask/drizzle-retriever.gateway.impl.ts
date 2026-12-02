@@ -3,6 +3,7 @@ import { chunks, documents } from "@/db/schema"
 import { IRetrievedChunk } from "@/domain/ask/entities/source.entity"
 import { IRetrieverGateway } from "@/domain/ask/ports/retriever.gateway"
 import { IReaderScope } from "@/domain/documents/entities/document-access.entity"
+import { toSearchTerms } from "@/infrastructure/ask/search-terms"
 import { TDb } from "@/infrastructure/db/client"
 import { readableWhere } from "@/infrastructure/documents/drizzle-document.repository.impl"
 import { inject, injectable } from "@/domain/shared/di"
@@ -41,6 +42,8 @@ export class DrizzleRetrieverGateway implements IRetrieverGateway {
       // Without it HNSW returns its top ef_search rows before the ACL filter
       // runs, so a reader with few allowed documents could get nothing back
       await tx.execute(sql`set local hnsw.iterative_scan = strict_order`)
+      // The default (20,000) can run out before a small workspace's rows show up
+      await tx.execute(sql`set local hnsw.max_scan_tuples = 100000`)
 
       return await tx
         .select(chunkColumns)
@@ -57,8 +60,11 @@ export class DrizzleRetrieverGateway implements IRetrieverGateway {
     query: string,
     limit: number
   ): Promise<IRetrievedChunk[]> {
+    const terms = toSearchTerms(query)
+    if (terms.length === 0) return []
+
     // Any word may match (OR); plainto_tsquery keeps user input out of tsquery syntax
-    const tsQuery = sql`replace(plainto_tsquery('simple', ${query})::text, '&', '|')::tsquery`
+    const tsQuery = sql`replace(plainto_tsquery('simple', ${terms.join(" ")})::text, '&', '|')::tsquery`
     const rank = sql`ts_rank(${chunks.tsv}, ${tsQuery})`
 
     return await this.db
