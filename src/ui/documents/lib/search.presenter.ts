@@ -1,10 +1,7 @@
 import { ISearchResults } from "@/domain/documents/use-cases/search-items.use-case"
 import { TSearchResult } from "@/ui/documents/data/types"
 import { DocumentPresenter } from "@/ui/documents/lib/document.presenter"
-import {
-  FolderPresenter,
-  ROOT_NAME,
-} from "@/ui/documents/lib/folder.presenter"
+import { FolderPresenter, ROOT_NAME } from "@/ui/documents/lib/folder.presenter"
 
 // "All files / Contracts / 2026" for a folder id; the root for null
 const locationOf = (tree: ISearchResults["tree"], folderId: string | null) => {

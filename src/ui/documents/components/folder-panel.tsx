@@ -10,7 +10,12 @@ import {
 } from "@phosphor-icons/react"
 import { Button } from "@/shared/components/ui/button"
 import { Separator } from "@/shared/components/ui/separator"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/shared/components/ui/tabs"
 import { TFolderItem, TItemActions } from "@/ui/documents/data/types"
 
 export interface IFolderPanelProps {

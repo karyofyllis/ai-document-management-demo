@@ -1,6 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useIsMutating } from "@tanstack/react-query"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { Button } from "@/shared/components/ui/button"
@@ -13,7 +14,10 @@ import {
 } from "@/shared/components/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@/shared/components/ui/field"
 import { Input } from "@/shared/components/ui/input"
-import { useCreateFolderMutation } from "@/ui/documents/hooks/use-create-folder-mutation"
+import {
+  folderNameMutationKey,
+  useCreateFolderMutation,
+} from "@/ui/documents/hooks/use-create-folder-mutation"
 import { useRenameFolderMutation } from "@/ui/documents/hooks/use-rename-folder-mutation"
 import {
   RenameFolderSchema,
@@ -36,8 +40,19 @@ export function FolderNameDialog({
   mode,
   onClose,
 }: IFolderNameDialogProps) {
+  const inProgress =
+    useIsMutating({ mutationKey: folderNameMutationKey(workspaceId) }) > 0
+
+  // Closing mid-save would unmount the form and drop its error message
+  const handleClose = () => {
+    if (!inProgress) onClose()
+  }
+
   return (
-    <Dialog open={mode !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={mode !== null}
+      onOpenChange={(open) => !open && handleClose()}
+    >
       <DialogContent>
         {mode && (
           <FolderNameForm

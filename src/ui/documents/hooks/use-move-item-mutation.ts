@@ -10,10 +10,17 @@ export type TMoveItemInput = {
   targetId: string | null
 }
 
+// Lets the dialog know a move is running, to keep it open until it settles
+export const moveItemMutationKey = (workspaceId: string) => [
+  "move-item",
+  workspaceId,
+]
+
 export const useMoveItemMutation = (workspaceId: string) => {
   const invalidate = useInvalidateDocuments(workspaceId)
 
   return useMutation({
+    mutationKey: moveItemMutationKey(workspaceId),
     mutationFn: ({ item, targetId }: TMoveItemInput) =>
       item.kind === "document"
         ? DocumentsApi.move(workspaceId, item.id, targetId)

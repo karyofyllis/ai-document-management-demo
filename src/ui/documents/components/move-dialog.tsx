@@ -1,6 +1,7 @@
 "use client"
 
 import { FolderIcon, HouseIcon, InfoIcon } from "@phosphor-icons/react"
+import { useIsMutating } from "@tanstack/react-query"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/shared/components/ui/button"
@@ -14,7 +15,10 @@ import {
 } from "@/shared/components/ui/dialog"
 import { ScrollArea } from "@/shared/components/ui/scroll-area"
 import { TFolderItem, TMoveItem } from "@/ui/documents/data/types"
-import { useMoveItemMutation } from "@/ui/documents/hooks/use-move-item-mutation"
+import {
+  moveItemMutationKey,
+  useMoveItemMutation,
+} from "@/ui/documents/hooks/use-move-item-mutation"
 import { FolderPresenter } from "@/ui/documents/lib/folder.presenter"
 
 export interface IMoveDialogProps {
@@ -32,8 +36,19 @@ export function MoveDialog({
   canAddToRoot,
   onClose,
 }: IMoveDialogProps) {
+  const inProgress =
+    useIsMutating({ mutationKey: moveItemMutationKey(workspaceId) }) > 0
+
+  // Closing mid-move would unmount the form and drop its success or error toast
+  const handleClose = () => {
+    if (!inProgress) onClose()
+  }
+
   return (
-    <Dialog open={item !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={item !== null}
+      onOpenChange={(open) => !open && handleClose()}
+    >
       <DialogContent>
         {item && (
           <MoveForm

@@ -3,6 +3,7 @@ import { DocumentsApi } from "@/ui/documents/apis/documents-api"
 import { FoldersApi } from "@/ui/documents/apis/folders-api"
 import { TShareKind } from "@/ui/documents/data/types"
 import { useInvalidateDocuments } from "@/ui/documents/hooks/use-invalidate-documents"
+import { sharingMutationKey } from "@/ui/documents/hooks/use-update-sharing-mutation"
 
 // Back to the parent folder's sharing
 export const useResetSharingMutation = (
@@ -13,6 +14,7 @@ export const useResetSharingMutation = (
   const invalidate = useInvalidateDocuments(workspaceId)
 
   return useMutation({
+    mutationKey: sharingMutationKey(workspaceId),
     mutationFn: () =>
       kind === "document"
         ? DocumentsApi.resetSharing(workspaceId, id)

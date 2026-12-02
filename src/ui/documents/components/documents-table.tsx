@@ -26,10 +26,7 @@ import {
   TSelectedItem,
   TShareTarget,
 } from "@/ui/documents/data/types"
-import {
-  TBrowserRow,
-  TSortColumn,
-} from "@/ui/documents/hooks/use-sorted-items"
+import { TBrowserRow, TSortColumn } from "@/ui/documents/hooks/use-sorted-items"
 import { cn } from "@/shared/lib/utils"
 
 // Quick actions show on hover or focus; always on touch screens

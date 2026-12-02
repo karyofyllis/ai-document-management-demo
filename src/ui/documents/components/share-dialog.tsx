@@ -1,5 +1,6 @@
 "use client"
 
+import { useIsMutating } from "@tanstack/react-query"
 import {
   Dialog,
   DialogContent,
@@ -11,6 +12,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton"
 import { ShareForm } from "@/ui/documents/components/share-form"
 import { TShareTarget } from "@/ui/documents/data/types"
 import { useSharingQuery } from "@/ui/documents/hooks/use-sharing-query"
+import { sharingMutationKey } from "@/ui/documents/hooks/use-update-sharing-mutation"
 import { useMembersQuery } from "@/ui/workspaces/hooks/use-members-query"
 
 export interface IShareDialogProps {
@@ -26,14 +28,24 @@ export function ShareDialog({
 }: IShareDialogProps) {
   const sharingQuery = useSharingQuery(workspaceId, target)
   const membersQuery = useMembersQuery(workspaceId, target !== null)
+  const isSaving =
+    useIsMutating({ mutationKey: sharingMutationKey(workspaceId) }) > 0
 
   const isLoading = sharingQuery.isPending || membersQuery.isPending
   const errorMessage =
     sharingQuery.error?.message ?? membersQuery.error?.message
   const title = target?.kind === "folder" ? "Share folder" : "Share document"
 
+  // Closing mid-save would unmount the form and drop its success or error toast
+  const handleClose = () => {
+    if (!isSaving) onClose()
+  }
+
   return (
-    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => !open && handleClose()}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
