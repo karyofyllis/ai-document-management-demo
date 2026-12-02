@@ -10,7 +10,6 @@ import {
 import { SortingState } from "@tanstack/react-table"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
-import { toast } from "sonner"
 import { Button } from "@/shared/components/ui/button"
 import {
   DropdownMenu,
@@ -52,7 +51,7 @@ import {
   TShareTarget,
 } from "@/ui/documents/data/types"
 import { useDocumentsQuery } from "@/ui/documents/hooks/use-documents-query"
-import { useDownloadDocumentMutation } from "@/ui/documents/hooks/use-download-document-mutation"
+import { useDownloadDocument } from "@/ui/documents/hooks/use-download-document"
 import { useFoldersQuery } from "@/ui/documents/hooks/use-folders-query"
 import {
   TBrowserRow,
@@ -109,7 +108,7 @@ export function DocumentsBrowser({
     initialDocuments
   )
   const uploads = useUploads()
-  const downloadMutation = useDownloadDocumentMutation(workspaceId)
+  const { downloadingId, handleDownload } = useDownloadDocument(workspaceId)
   const children = FolderPresenter.childrenOf(folders, folderId)
   const { rows } = useSortedItems(children, documents, sorting)
 
@@ -122,9 +121,6 @@ export function DocumentsBrowser({
     children.length,
     documents.length
   )
-  const downloadingId = downloadMutation.isPending
-    ? downloadMutation.variables
-    : null
 
   // A selection that was deleted or moved away simply disappears
   const selectedItem = toBrowserItem(selected, children, documents)
@@ -140,14 +136,6 @@ export function DocumentsBrowser({
     }
 
     handleOpenDocument(row.item.document.id)
-  }
-
-  const handleDownload = (documentId: string) => {
-    downloadMutation.mutate(documentId, {
-      onError: (error) => {
-        toast.error(error.message)
-      },
-    })
   }
 
   // Deleted the folder on screen: its page is gone, go up to the parent

@@ -27,6 +27,7 @@ import {
 } from "@/ui/documents/data/types"
 import { DocumentPresenter } from "@/ui/documents/lib/document.presenter"
 import { FolderPresenter } from "@/ui/documents/lib/folder.presenter"
+import { canMoveDocument } from "@/ui/documents/lib/item-actions"
 
 export interface IItemActionsMenuProps {
   item: TBrowserItem
@@ -126,7 +127,7 @@ function DocumentItems({
   document: TDocumentRow
   actions: TItemActions
 }) {
-  const canMove = document.canShare && actions.canMove
+  const canMove = canMoveDocument(document, actions)
 
   return (
     <>

@@ -12,7 +12,6 @@ import {
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Fragment, useEffect, useState } from "react"
-import { toast } from "sonner"
 import { Button } from "@/shared/components/ui/button"
 import {
   Empty,
@@ -36,7 +35,7 @@ import {
   TMoveItem,
   TShareTarget,
 } from "@/ui/documents/data/types"
-import { useDownloadDocumentMutation } from "@/ui/documents/hooks/use-download-document-mutation"
+import { useDownloadDocument } from "@/ui/documents/hooks/use-download-document"
 import { useFoldersQuery } from "@/ui/documents/hooks/use-folders-query"
 import { useInlineUrlQuery } from "@/ui/documents/hooks/use-inline-url-query"
 
@@ -61,22 +60,16 @@ export function FileViewer({
   const [moveItem, setMoveItem] = useState<TMoveItem | null>(null)
   const [isPanelOpen, setIsPanelOpen] = useState(true)
   const { data: folders } = useFoldersQuery(workspaceId, initialFolders)
-  const downloadMutation = useDownloadDocumentMutation(workspaceId)
+  const { downloadingId, handleDownload: downloadDocument } =
+    useDownloadDocument(workspaceId)
   const canPreview =
     document.fileKind === "pdf" || document.fileKind === "image"
   const inlineUrlQuery = useInlineUrlQuery(workspaceId, document.id, canPreview)
 
   const folderHref = crumbs.at(-1)?.href ?? `/w/${workspaceId}`
-  const downloadingId = downloadMutation.isPending
-    ? downloadMutation.variables
-    : null
 
   const handleDownload = () => {
-    downloadMutation.mutate(document.id, {
-      onError: (error) => {
-        toast.error(error.message)
-      },
-    })
+    downloadDocument(document.id)
   }
 
   // The document comes from the server: reload it after sharing or moving
