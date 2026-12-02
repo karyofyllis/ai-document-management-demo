@@ -1,0 +1,43 @@
+import { container } from "@/core/container"
+import { handleRouteError } from "@/core/http"
+import { requireActor } from "@/core/session"
+
+// Private: only this browser may cache it, and only for a day
+const CACHE_CONTROL = "private, max-age=86400"
+
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ workspaceId: string; documentId: string }> }
+) {
+  try {
+    const { workspaceId, documentId } = await params
+    const actor = await requireActor()
+    const thumbnail = await container.getThumbnail.execute(
+      actor,
+      workspaceId,
+      documentId
+    )
+
+    const etag = `"${thumbnail.version}"`
+
+    if (req.headers.get("if-none-match") === etag) {
+      return new Response(null, {
+        status: 304,
+        headers: { ETag: etag, "Cache-Control": CACHE_CONTROL },
+      })
+    }
+
+    const bytes = await thumbnail.read()
+
+    return new Response(Buffer.from(bytes), {
+      headers: {
+        "Content-Type": thumbnail.contentType,
+        "Cache-Control": CACHE_CONTROL,
+        ETag: etag,
+        "X-Content-Type-Options": "nosniff",
+      },
+    })
+  } catch (error) {
+    return handleRouteError(error)
+  }
+}

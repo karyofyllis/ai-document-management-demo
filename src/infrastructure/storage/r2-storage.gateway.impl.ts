@@ -104,6 +104,17 @@ export class R2StorageGateway implements IStorageGateway {
     }
   }
 
+  async putObject(key: string, bytes: Uint8Array, contentType: string) {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: bytes,
+        ContentType: contentType,
+      })
+    )
+  }
+
   async getObject(key: string) {
     const object = await this.client.send(
       new GetObjectCommand({ Bucket: this.bucket, Key: key })

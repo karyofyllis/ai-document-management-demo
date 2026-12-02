@@ -31,6 +31,7 @@ const doc = (overrides?: Partial<IDocument>): IDocument => ({
   status: "ready",
   error: null,
   pageCount: 1,
+  thumbnailKey: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   ...overrides,

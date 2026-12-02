@@ -35,6 +35,11 @@ export interface IProcessedDocument {
   chunks: IChunkWithEmbedding[]
 }
 
+export interface IDocumentRef {
+  id: string
+  workspaceId: string
+}
+
 export interface IStuckDocumentRef {
   id: string
   workspaceId: string
@@ -66,6 +71,12 @@ export interface IDocumentRepository {
     scope: IReaderScope,
     id: string
   ): Promise<IReadableDocument | null>
+  setThumbnail(workspaceId: string, id: string, key: string): Promise<void>
+  // Any workspace: documents of these types without a thumbnail, oldest first
+  listMissingThumbnails(
+    mimeTypes: string[],
+    limit: number
+  ): Promise<IDocumentRef[]>
   // The subset of ids the reader may read
   findReadableIds(scope: IReaderScope, ids: string[]): Promise<string[]>
   findGrants(workspaceId: string, documentId: string): Promise<IDocumentGrant[]>

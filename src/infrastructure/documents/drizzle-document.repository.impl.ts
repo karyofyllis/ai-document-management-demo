@@ -35,6 +35,7 @@ import {
   TProcessingStep,
 } from "@/domain/documents/ports/document.repository"
 import { AppError } from "@/domain/shared/app-error"
+import { isUuid } from "@/domain/shared/ids"
 import { TDb } from "@/infrastructure/db/client"
 import {
   folderAclOf,
@@ -58,6 +59,7 @@ const documentColumns = {
   status: documents.status,
   error: documents.error,
   pageCount: documents.pageCount,
+  thumbnailKey: documents.thumbnailKey,
   createdAt: documents.createdAt,
   updatedAt: documents.updatedAt,
 }
@@ -136,6 +138,9 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
   constructor(private readonly db: TDb) {}
 
   async findById(workspaceId: string, id: string): Promise<IDocument | null> {
+    // A malformed id is just "not found", not a Postgres cast error
+    if (!isUuid(id)) return null
+
     const [row] = await this.db
       .select(documentColumns)
       .from(documents)
@@ -264,6 +269,8 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
     scope: IReaderScope,
     id: string
   ): Promise<IReadableDocument | null> {
+    if (!isUuid(id)) return null
+
     const [row] = await this.db
       .select({
         ...documentColumns,
@@ -415,6 +422,29 @@ export class DrizzleDocumentRepository implements IDocumentRepository {
         }),
       })
       .where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, id)))
+  }
+
+  async setThumbnail(workspaceId: string, id: string, key: string) {
+    await this.db
+      .update(documents)
+      .set({ thumbnailKey: key })
+      .where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, id)))
+  }
+
+  async listMissingThumbnails(mimeTypes: string[], limit: number) {
+    if (mimeTypes.length === 0) return []
+
+    return await this.db
+      .select({ id: documents.id, workspaceId: documents.workspaceId })
+      .from(documents)
+      .where(
+        and(
+          isNull(documents.thumbnailKey),
+          inArray(documents.mimeType, mimeTypes)
+        )
+      )
+      .orderBy(asc(documents.createdAt))
+      .limit(limit)
   }
 
   async markFailed(workspaceId: string, id: string, error: string) {

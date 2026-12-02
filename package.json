@@ -11,6 +11,7 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "worker": "bun --env-file=.env.local src/worker/index.ts",
+    "thumbnails:backfill": "bun --env-file=.env.local src/worker/backfill-thumbnails.ts",
     "db:generate": "bun --env-file=.env.local --bun drizzle-kit generate",
     "db:migrate": "bun --env-file=.env.local --bun drizzle-kit migrate",
     "test": "vitest run",

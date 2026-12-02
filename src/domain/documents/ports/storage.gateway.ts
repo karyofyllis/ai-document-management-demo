@@ -27,4 +27,6 @@ export interface IStorageGateway {
   ): Promise<string>
   head(key: string): Promise<IStoredObject | null>
   getObject(key: string): Promise<Uint8Array>
+  // Server-side write (thumbnails); overwrites an existing key
+  putObject(key: string, bytes: Uint8Array, contentType: string): Promise<void>
 }

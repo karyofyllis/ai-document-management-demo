@@ -17,6 +17,16 @@ const processWorker = new Worker<IProcessDocumentJob>(
   PROCESS_DOCUMENT_QUEUE,
   async (job) => {
     const isFinalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1)
+
+    // First and best effort: the preview shows while text is still extracted
+    try {
+      const thumbnail = await container.generateThumbnail.execute(job.data)
+
+      logger.info({ jobId: job.id, thumbnail }, "thumbnail")
+    } catch (error) {
+      logger.warn({ jobId: job.id, err: error }, "thumbnail failed")
+    }
+
     const outcome = await container.processDocument.execute({
       ...job.data,
       isFinalAttempt,

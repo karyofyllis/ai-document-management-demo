@@ -43,6 +43,8 @@ export interface IDocument {
   status: TDocumentStatus
   error: string | null
   pageCount: number | null
+  // WebP preview made by the worker; null until made or when unsupported
+  thumbnailKey: string | null
   createdAt: Date
   updatedAt: Date
 }

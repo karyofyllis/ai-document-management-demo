@@ -7,7 +7,10 @@ import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents
 import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use-case"
 import { GetDocumentSharing } from "@/domain/documents/use-cases/get-document-sharing.use-case"
+import { BackfillThumbnails } from "@/domain/documents/use-cases/backfill-thumbnails.use-case"
+import { GenerateThumbnail } from "@/domain/documents/use-cases/generate-thumbnail.use-case"
 import { GetDownloadUrl } from "@/domain/documents/use-cases/get-download-url.use-case"
+import { GetThumbnail } from "@/domain/documents/use-cases/get-thumbnail.use-case"
 import { CreateFolder } from "@/domain/documents/use-cases/create-folder.use-case"
 import { DeleteFolder } from "@/domain/documents/use-cases/delete-folder.use-case"
 import { GetFolderSharing } from "@/domain/documents/use-cases/get-folder-sharing.use-case"
@@ -41,6 +44,7 @@ import { DrizzleFolderRepository } from "@/infrastructure/documents/drizzle-fold
 import { TikaTextExtractorGateway } from "@/infrastructure/extraction/tika-text-extractor.gateway.impl"
 import { BullMqDocumentQueueGateway } from "@/infrastructure/queue/bullmq-document-queue.gateway.impl"
 import { R2StorageGateway } from "@/infrastructure/storage/r2-storage.gateway.impl"
+import { CanvasThumbnailGateway } from "@/infrastructure/thumbnails/canvas-thumbnail.gateway.impl"
 import { DrizzleLlmUsageRepository } from "@/infrastructure/usage/drizzle-llm-usage.repository.impl"
 import { DrizzleInvitationRepository } from "@/infrastructure/workspaces/drizzle-invitation.repository.impl"
 import { DrizzleWorkspaceRepository } from "@/infrastructure/workspaces/drizzle-workspace.repository.impl"
@@ -57,6 +61,12 @@ const storage = new R2StorageGateway({
   bucket: env.R2_BUCKET,
 })
 const documentQueue = new BullMqDocumentQueueGateway(env.JOB_MAX_ATTEMPTS)
+const thumbnails = new CanvasThumbnailGateway()
+const generateThumbnail = new GenerateThumbnail(
+  documentRepo,
+  storage,
+  thumbnails
+)
 const llmUsageRepo = new DrizzleLlmUsageRepository(db)
 const textExtractor = new TikaTextExtractorGateway({
   url: env.TIKA_URL,
@@ -112,6 +122,13 @@ export const container = {
     documentRepo
   ),
   getDownloadUrl: new GetDownloadUrl(allowedDocuments, documentRepo, storage),
+  getThumbnail: new GetThumbnail(allowedDocuments, documentRepo, storage),
+  generateThumbnail,
+  backfillThumbnails: new BackfillThumbnails(
+    documentRepo,
+    thumbnails,
+    generateThumbnail
+  ),
   getDocumentSharing: new GetDocumentSharing(
     allowedDocuments,
     documentRepo,

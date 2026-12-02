@@ -138,6 +138,8 @@ export const documents = pgTable(
     attempts: integer("attempts").default(0).notNull(),
     error: text("error"),
     pageCount: integer("page_count"),
+    // Worker-made WebP preview in R2; null until made or for unsupported types
+    thumbnailKey: text("thumbnail_key"),
     ...timestamps,
   },
   (t) => [

@@ -40,6 +40,7 @@ import {
   IStorageGateway,
   IStoredObject,
 } from "@/domain/documents/ports/storage.gateway"
+import { IThumbnailGateway } from "@/domain/documents/ports/thumbnail.gateway"
 import {
   IExtractedText,
   ITextExtractorGateway,
@@ -101,6 +102,7 @@ export class FakeDocumentRepository implements IDocumentRepository {
       status: "uploaded",
       error: null,
       pageCount: null,
+      thumbnailKey: null,
       createdAt: now,
       updatedAt: now,
     }
@@ -163,6 +165,17 @@ export class FakeDocumentRepository implements IDocumentRepository {
     if (!document) return null
 
     return this.toReadable(scope, document)
+  }
+
+  async setThumbnail(workspaceId: string, id: string, key: string) {
+    this.update(workspaceId, id, { thumbnailKey: key })
+  }
+
+  async listMissingThumbnails(mimeTypes: string[], limit: number) {
+    return this.documents
+      .filter((d) => d.thumbnailKey === null && mimeTypes.includes(d.mimeType))
+      .slice(0, limit)
+      .map((d) => ({ id: d.id, workspaceId: d.workspaceId }))
   }
 
   async findReadableIds(scope: IReaderScope, ids: string[]) {
@@ -261,12 +274,21 @@ export class FakeDocumentRepository implements IDocumentRepository {
 export class FakeStorageGateway implements IStorageGateway {
   objects = new Map<string, IStoredObject>()
   uploadUrls: ICreateUploadUrlInput[] = []
+  // Written by putObject, with their bytes
+  written = new Map<string, { bytes: Uint8Array; contentType: string }>()
 
   put(key: string, sizeBytes: number) {
     this.objects.set(key, { sizeBytes, contentType: null })
   }
 
+  async putObject(key: string, bytes: Uint8Array, contentType: string) {
+    this.written.set(key, { bytes, contentType })
+  }
+
   async getObject(key: string) {
+    const written = this.written.get(key)
+    if (written) return written.bytes
+
     const object = this.objects.get(key)
     if (!object) throw new Error(`Missing object ${key}`)
 
@@ -585,5 +607,19 @@ export class FakeFolderRepository implements IFolderRepository {
     this.grants.delete(id)
 
     return true
+  }
+}
+
+export class FakeThumbnailGateway implements IThumbnailGateway {
+  mimeTypes = ["application/pdf", "image/png", "image/jpeg"]
+  rendered: string[] = []
+  // Throws for these document mime types
+  failingTypes: string[] = []
+
+  async render(_bytes: Uint8Array, mimeType: string) {
+    if (this.failingTypes.includes(mimeType)) throw new Error("Bad file")
+    this.rendered.push(mimeType)
+
+    return new Uint8Array([1, 2, 3])
   }
 }
