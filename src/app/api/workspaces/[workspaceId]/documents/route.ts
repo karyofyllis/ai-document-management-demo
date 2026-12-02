@@ -1,4 +1,5 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { ListDocuments } from "@/domain/documents/use-cases/list-documents.use-case"
 import { AppError } from "@/core/errors"
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
@@ -20,7 +21,7 @@ export async function GET(
       throw new AppError("NOT_FOUND", 404, "Folder not found")
     }
 
-    const documents = await container.listDocuments.execute(
+    const documents = await resolve(ListDocuments).execute(
       actor,
       workspaceId,
       folderId.data

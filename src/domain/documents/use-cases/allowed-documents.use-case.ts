@@ -5,10 +5,14 @@ import {
 } from "@/domain/documents/entities/document-access.entity"
 import { TWorkspaceRole } from "@/domain/workspaces/entities/member.entity"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+import { inject, injectable } from "@/domain/shared/di"
 
 // Entry point for every document read: membership check, then the ACL scope
+@injectable()
 export class AllowedDocuments {
-  constructor(private readonly requireMember: RequireMember) {}
+  constructor(
+    @inject(RequireMember) private readonly requireMember: RequireMember
+  ) {}
 
   async execute(
     actor: IActor,

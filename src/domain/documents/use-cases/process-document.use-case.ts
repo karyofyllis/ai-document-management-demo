@@ -6,6 +6,8 @@ import { IDocumentRepository } from "@/domain/documents/ports/document.repositor
 import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
 import { ITextExtractorGateway } from "@/domain/documents/ports/text-extractor.gateway"
 import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 export interface IProcessDocumentCommand {
   documentId: string
@@ -21,13 +23,18 @@ export const NO_TEXT_ERROR = "No text could be extracted from this file"
 const toUserMessage = (error: unknown) =>
   error instanceof AppError ? error.message : "Processing failed"
 
+@injectable()
 export class ProcessDocument {
   constructor(
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
-    private readonly storage: IStorageGateway,
+    @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway,
+    @inject(TOKENS.TextExtractorGateway)
     private readonly extractor: ITextExtractorGateway,
-    private readonly tokenizer: ITokenizer,
+    @inject(TOKENS.Tokenizer) private readonly tokenizer: ITokenizer,
+    @inject(TOKENS.EmbeddingGateway)
     private readonly embeddings: IEmbeddingGateway,
+    @inject(TOKENS.LlmUsageRepository)
     private readonly usage: ILlmUsageRepository
   ) {}
 

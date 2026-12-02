@@ -1,4 +1,5 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { CompleteUpload } from "@/domain/documents/use-cases/complete-upload.use-case"
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
 
@@ -9,7 +10,7 @@ export async function POST(
   try {
     const { workspaceId, documentId } = await params
     const actor = await requireActor()
-    const document = await container.completeUpload.execute(
+    const document = await resolve(CompleteUpload).execute(
       actor,
       workspaceId,
       documentId

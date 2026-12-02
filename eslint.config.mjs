@@ -56,7 +56,7 @@ const eslintConfig = defineConfig([
             {
               target: ["./src/ui", "./src/app"],
               from: ["./src/infrastructure", "./src/db"],
-              message: "Go through a use case via core/container.",
+              message: "Go through a use case via resolve() from core/container.",
             },
             {
               target: "./src/worker",

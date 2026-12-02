@@ -8,11 +8,16 @@ import {
   PROCESS_DOCUMENT_QUEUE,
 } from "@/infrastructure/queue/queues"
 import { createRedis } from "@/infrastructure/redis/client"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
+@injectable()
 export class BullMqDocumentQueueGateway implements IDocumentQueueGateway {
   private queue: Queue<IProcessDocumentJob> | null = null
 
-  constructor(private readonly maxAttempts: number) {}
+  constructor(
+    @inject(INFRA_TOKENS.JobMaxAttempts) private readonly maxAttempts: number
+  ) {}
 
   // Lazy so importing the container does not open a Redis connection
   private getQueue() {

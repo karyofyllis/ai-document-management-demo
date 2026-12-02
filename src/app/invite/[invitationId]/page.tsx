@@ -5,7 +5,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card"
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { GetInvitation } from "@/domain/workspaces/use-cases/get-invitation.use-case"
 import { requirePageActor } from "@/core/session"
 import { AppError } from "@/domain/shared/app-error"
 import { AuthShell } from "@/ui/auth/components/auth-shell"
@@ -18,7 +19,7 @@ const findInvitation = async (
   invitationId: string
 ) => {
   try {
-    return await container.getInvitation.execute(actor, invitationId)
+    return await resolve(GetInvitation).execute(actor, invitationId)
   } catch (error) {
     if (error instanceof AppError && error.status === 404) return null
     throw error

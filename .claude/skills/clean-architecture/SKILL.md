@@ -26,7 +26,7 @@ drizzle/           # Migrations (root)
 
 ## Data flow
 
-- Server page: `page.tsx` → use case (via `src/core/container`) → presenter → feature component.
+- Server page: `page.tsx` → `resolve(UseCase)` from `src/core/container` → presenter → feature component.
 - Client: hook → `src/ui/*/apis/*-api.ts` → `/api/*` → use case.
 - Worker: job → use case. Same use cases, different entry points.
 
@@ -35,7 +35,15 @@ drizzle/           # Migrations (root)
 - `domain` imports nothing from outer layers. `ui` and `app` never import `infrastructure`. `worker` never imports `ui`, `app` or React code in `shared/`.
 - Authorization and tenant checks live in **use cases** (`requireMember`, `AllowedDocuments`).
 - Every repository method that reads tenant data takes `workspaceId`.
-- Use cases receive dependencies through the constructor (ports). Wiring happens only in `src/core/container.ts`.
+- Dependency injection is **Inversify** with annotations; never `new` a use case, repository or gateway outside tests.
+  - Use cases (and `FolderAccess`) and `*.impl.ts` classes are `@injectable()`. Import `inject`/`injectable` from
+    `@/domain/shared/di` (it loads `reflect-metadata` first), never from `inversify` directly. Inversify is the one
+    library the domain may import. Every constructor argument has an explicit
+    `@inject(...)`: a port → `TOKENS.X` (`src/domain/shared/tokens.ts`), another use case → its class, infra settings →
+    `INFRA_TOKENS.X` (`src/infrastructure/tokens.ts`). No `emitDecoratorMetadata` (Vitest's esbuild can't emit it).
+  - `src/core/container.ts` holds the one global container (singleton scope, `autobind`, kept on `globalThis`). It binds
+    ports to impls and settings from `env`; use cases need no binding.
+  - Callers get a use case with `resolve(UseCase).execute(...)`. Tests still build use cases with `new` and fake ports.
 - Errors: throw `AppError(code, status)`. Routes map to HTTP; never leak stack traces.
 
 ## Naming
@@ -55,7 +63,8 @@ drizzle/           # Migrations (root)
 
 - [ ] `src/domain/{ctx}/entities`, `src/domain/{ctx}/ports`, `src/domain/{ctx}/use-cases`
 - [ ] `src/infrastructure/{ctx}/*.impl.ts`
-- [ ] wire in `src/core/container.ts`
+- [ ] `@injectable()` + `@inject(...)` on the use cases and impls; add port tokens to `TOKENS`
+- [ ] bind the ports in `src/core/container.ts`
 - [ ] `src/app/api/{ctx}/route.ts` (Zod → use case)
 - [ ] `src/ui/{ctx}/{apis,hooks,components,lib,data}`
 - [ ] Vitest for the use case with fake ports

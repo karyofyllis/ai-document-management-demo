@@ -1,6 +1,8 @@
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { IThumbnailGateway } from "@/domain/documents/ports/thumbnail.gateway"
 import { GenerateThumbnail } from "@/domain/documents/use-cases/generate-thumbnail.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 const BATCH_SIZE = 50
 
@@ -15,10 +17,14 @@ export interface IBackfillThumbnailsResult {
 }
 
 // Previews for documents uploaded before thumbnails existed. Safe to re-run
+@injectable()
 export class BackfillThumbnails {
   constructor(
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
+    @inject(TOKENS.ThumbnailGateway)
     private readonly thumbnails: IThumbnailGateway,
+    @inject(GenerateThumbnail)
     private readonly generateThumbnail: GenerateThumbnail
   ) {}
 

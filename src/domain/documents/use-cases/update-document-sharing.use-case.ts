@@ -6,16 +6,22 @@ import { validateGrants } from "@/domain/documents/lib/validate-grants"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 export interface IUpdateDocumentSharingRequest {
   visibility: TDocumentVisibility
   grants: IDocumentGrant[]
 }
 
+@injectable()
 export class UpdateDocumentSharing {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
+    @inject(TOKENS.WorkspaceRepository)
     private readonly workspaceRepo: IWorkspaceRepository
   ) {}
 

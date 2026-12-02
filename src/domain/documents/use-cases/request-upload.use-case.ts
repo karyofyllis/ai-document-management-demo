@@ -12,6 +12,8 @@ import {
   IStorageGateway,
 } from "@/domain/documents/ports/storage.gateway"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
 
@@ -31,13 +33,16 @@ export interface IRequestUploadResult {
   deduplicated: boolean
 }
 
+@injectable()
 export class RequestUpload {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
-    private readonly folderAccess: FolderAccess,
+    @inject(FolderAccess) private readonly folderAccess: FolderAccess,
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
-    private readonly storage: IStorageGateway,
-    private readonly maxBytes: number
+    @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway,
+    @inject(TOKENS.UploadMaxBytes) private readonly maxBytes: number
   ) {}
 
   async execute(

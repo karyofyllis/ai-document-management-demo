@@ -1,4 +1,5 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { GetThumbnail } from "@/domain/documents/use-cases/get-thumbnail.use-case"
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
 
@@ -12,7 +13,7 @@ export async function GET(
   try {
     const { workspaceId, documentId } = await params
     const actor = await requireActor()
-    const thumbnail = await container.getThumbnail.execute(
+    const thumbnail = await resolve(GetThumbnail).execute(
       actor,
       workspaceId,
       documentId

@@ -8,12 +8,17 @@ import {
   IVisibleFolder,
 } from "@/domain/documents/entities/folder.entity"
 import { IFolderRepository } from "@/domain/documents/ports/folder.repository"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 const notFound = () => new AppError("NOT_FOUND", 404, "Folder not found")
 
 // Folder checks shared by the use cases: 404 when not readable, 403 when not allowed
+@injectable()
 export class FolderAccess {
-  constructor(private readonly repo: IFolderRepository) {}
+  constructor(
+    @inject(TOKENS.FolderRepository) private readonly repo: IFolderRepository
+  ) {}
 
   async listVisible(scope: IReaderScope): Promise<IVisibleFolder[]> {
     const rows = await this.repo.listVisible(scope)

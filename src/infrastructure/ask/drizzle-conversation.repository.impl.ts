@@ -7,6 +7,8 @@ import {
   IStartTurnInput,
 } from "@/domain/ask/ports/conversation.repository"
 import { TDb } from "@/infrastructure/db/client"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 const conversationColumns = {
   id: conversations.id,
@@ -24,8 +26,9 @@ const ownedWhere = (workspaceId: string, userId: string, id: string) =>
     eq(conversations.id, id)
   )
 
+@injectable()
 export class DrizzleConversationRepository implements IConversationRepository {
-  constructor(private readonly db: TDb) {}
+  constructor(@inject(INFRA_TOKENS.Db) private readonly db: TDb) {}
 
   async findById(id: string) {
     const [row] = await this.db

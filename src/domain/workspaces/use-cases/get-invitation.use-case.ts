@@ -5,9 +5,15 @@ import {
   isInvitationOpen,
 } from "@/domain/workspaces/entities/invitation.entity"
 import { IInvitationRepository } from "@/domain/workspaces/ports/invitation.repository"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
+@injectable()
 export class GetInvitation {
-  constructor(private readonly invitationRepo: IInvitationRepository) {}
+  constructor(
+    @inject(TOKENS.InvitationRepository)
+    private readonly invitationRepo: IInvitationRepository
+  ) {}
 
   // Only the invited user sees an open invitation; everything else is a 404
   async execute(actor: IActor, invitationId: string): Promise<IInvitation> {

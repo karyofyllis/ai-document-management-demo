@@ -4,9 +4,12 @@ import {
   IRecordLlmUsageInput,
 } from "@/domain/documents/ports/llm-usage.repository"
 import { TDb } from "@/infrastructure/db/client"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
+@injectable()
 export class DrizzleLlmUsageRepository implements ILlmUsageRepository {
-  constructor(private readonly db: TDb) {}
+  constructor(@inject(INFRA_TOKENS.Db) private readonly db: TDb) {}
 
   async record(input: IRecordLlmUsageInput) {
     await this.db.insert(llmUsage).values({

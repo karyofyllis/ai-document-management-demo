@@ -4,6 +4,8 @@ import { IVisibleFolder } from "@/domain/documents/entities/folder.entity"
 import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 const FOLDER_LIMIT = 8
 const DOCUMENT_LIMIT = 20
@@ -18,10 +20,13 @@ export interface ISearchResults {
 const normalize = (text: string) => text.normalize("NFKC").toLocaleLowerCase()
 
 // Names only, across the whole workspace; content search is Ask's job
+@injectable()
 export class SearchItems {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
-    private readonly folderAccess: FolderAccess,
+    @inject(FolderAccess) private readonly folderAccess: FolderAccess,
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository
   ) {}
 

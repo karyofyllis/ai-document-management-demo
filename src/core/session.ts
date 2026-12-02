@@ -3,7 +3,8 @@ import { headers } from "next/headers"
 import { notFound, redirect } from "next/navigation"
 import { cache } from "react"
 import { auth } from "@/core/auth"
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
 import { AppError } from "@/domain/shared/app-error"
 import { IActor } from "@/domain/shared/actor"
 import { TWorkspaceRole } from "@/domain/workspaces/entities/member.entity"
@@ -42,7 +43,7 @@ export const requirePageMember = async (
   const actor = await requirePageActor(`/w/${workspaceId}`)
 
   try {
-    const member = await container.requireMember.execute(
+    const member = await resolve(RequireMember).execute(
       workspaceId,
       actor.id,
       minRole

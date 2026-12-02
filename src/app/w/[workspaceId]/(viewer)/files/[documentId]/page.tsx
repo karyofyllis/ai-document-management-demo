@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation"
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { GetDocument } from "@/domain/documents/use-cases/get-document.use-case"
+import { ListFolders } from "@/domain/documents/use-cases/list-folders.use-case"
 import { AppError } from "@/core/errors"
 import { requirePageMember } from "@/core/session"
 import { hasMinRole } from "@/domain/workspaces/entities/member.entity"
@@ -18,8 +20,8 @@ export default async function FilePage({
   const load = async () => {
     try {
       return await Promise.all([
-        container.getDocument.execute(actor, workspaceId, documentId),
-        container.listFolders.execute(actor, workspaceId),
+        resolve(GetDocument).execute(actor, workspaceId, documentId),
+        resolve(ListFolders).execute(actor, workspaceId),
       ])
     } catch (error) {
       if (error instanceof AppError && error.status === 404) notFound()

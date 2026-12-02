@@ -1,12 +1,18 @@
 import { IDocumentQueueGateway } from "@/domain/documents/ports/document-queue.gateway"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
+@injectable()
 export class ReconcileDocuments {
   constructor(
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
-    private readonly storage: IStorageGateway,
+    @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway,
+    @inject(TOKENS.DocumentQueueGateway)
     private readonly queue: IDocumentQueueGateway,
+    @inject(TOKENS.ReconcileStuckAfterMinutes)
     private readonly stuckAfterMinutes: number
   ) {}
 

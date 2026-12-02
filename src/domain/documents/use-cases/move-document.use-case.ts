@@ -3,12 +3,17 @@ import { IActor } from "@/domain/shared/actor"
 import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 // An inheriting document takes the target folder's access
+@injectable()
 export class MoveDocument {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
-    private readonly folderAccess: FolderAccess,
+    @inject(FolderAccess) private readonly folderAccess: FolderAccess,
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository
   ) {}
 

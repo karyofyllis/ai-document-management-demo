@@ -1,4 +1,6 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { CreateWorkspace } from "@/domain/workspaces/use-cases/create-workspace.use-case"
+import { ListMyWorkspaces } from "@/domain/workspaces/use-cases/list-my-workspaces.use-case"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
 import { CreateWorkspaceSchema } from "@/ui/workspaces/schemas/create-workspace.schema"
@@ -6,7 +8,7 @@ import { CreateWorkspaceSchema } from "@/ui/workspaces/schemas/create-workspace.
 export async function GET() {
   try {
     const actor = await requireActor()
-    const workspaces = await container.listMyWorkspaces.execute(actor)
+    const workspaces = await resolve(ListMyWorkspaces).execute(actor)
 
     return Response.json({ workspaces })
   } catch (error) {
@@ -18,7 +20,7 @@ export async function POST(req: Request) {
   try {
     const actor = await requireActor()
     const input = await parseBody(req, CreateWorkspaceSchema)
-    const workspace = await container.createWorkspace.execute(actor, input)
+    const workspace = await resolve(CreateWorkspace).execute(actor, input)
 
     return Response.json({ workspace }, { status: 201 })
   } catch (error) {

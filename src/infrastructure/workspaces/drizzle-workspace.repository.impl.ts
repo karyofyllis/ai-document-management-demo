@@ -10,6 +10,8 @@ import {
   IWorkspaceRepository,
 } from "@/domain/workspaces/ports/workspace.repository"
 import { TDb } from "@/infrastructure/db/client"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 const memberColumns = {
   id: member.id,
@@ -30,8 +32,9 @@ const toMember = (row: Omit<IMember, "role"> & { role: string }): IMember => ({
   role: toRole(row.role),
 })
 
+@injectable()
 export class DrizzleWorkspaceRepository implements IWorkspaceRepository {
-  constructor(private readonly db: TDb) {}
+  constructor(@inject(INFRA_TOKENS.Db) private readonly db: TDb) {}
 
   async create(input: ICreateWorkspaceInput) {
     const now = new Date()

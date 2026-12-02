@@ -1,4 +1,7 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { DeleteFolder } from "@/domain/documents/use-cases/delete-folder.use-case"
+import { MoveFolder } from "@/domain/documents/use-cases/move-folder.use-case"
+import { RenameFolder } from "@/domain/documents/use-cases/rename-folder.use-case"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
 import { UpdateFolderSchema } from "@/ui/documents/schemas/folder.schema"
@@ -13,14 +16,14 @@ export async function PATCH(req: Request, { params }: TParams) {
     const input = await parseBody(req, UpdateFolderSchema)
 
     if ("name" in input) {
-      await container.renameFolder.execute(
+      await resolve(RenameFolder).execute(
         actor,
         workspaceId,
         folderId,
         input.name
       )
     } else {
-      await container.moveFolder.execute(
+      await resolve(MoveFolder).execute(
         actor,
         workspaceId,
         folderId,
@@ -39,7 +42,7 @@ export async function DELETE(_req: Request, { params }: TParams) {
     const { workspaceId, folderId } = await params
     const actor = await requireActor()
 
-    await container.deleteFolder.execute(actor, workspaceId, folderId)
+    await resolve(DeleteFolder).execute(actor, workspaceId, folderId)
 
     return new Response(null, { status: 204 })
   } catch (error) {

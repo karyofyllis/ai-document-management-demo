@@ -5,6 +5,8 @@ import { TInvitableRole } from "@/domain/workspaces/entities/member.entity"
 import { IInvitationRepository } from "@/domain/workspaces/ports/invitation.repository"
 import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
 import { RequireMember } from "@/domain/workspaces/use-cases/require-member.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 export const INVITATION_TTL_MS = 48 * 60 * 60 * 1000
 
@@ -13,10 +15,13 @@ export interface IInviteMemberRequest {
   role: TInvitableRole
 }
 
+@injectable()
 export class InviteMember {
   constructor(
-    private readonly requireMember: RequireMember,
+    @inject(RequireMember) private readonly requireMember: RequireMember,
+    @inject(TOKENS.WorkspaceRepository)
     private readonly repo: IWorkspaceRepository,
+    @inject(TOKENS.InvitationRepository)
     private readonly invitationRepo: IInvitationRepository
   ) {}
 

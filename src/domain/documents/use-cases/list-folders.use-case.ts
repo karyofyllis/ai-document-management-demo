@@ -2,12 +2,15 @@ import { IActor } from "@/domain/shared/actor"
 import { IVisibleFolder } from "@/domain/documents/entities/folder.entity"
 import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
 
 // The whole tree the reader may see, flat: the client builds breadcrumbs and pickers
+@injectable()
 export class ListFolders {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
-    private readonly folderAccess: FolderAccess
+    @inject(FolderAccess) private readonly folderAccess: FolderAccess
   ) {}
 
   async execute(actor: IActor, workspaceId: string): Promise<IVisibleFolder[]> {

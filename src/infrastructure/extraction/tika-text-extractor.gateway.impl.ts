@@ -1,14 +1,19 @@
 import { AppError } from "@/domain/shared/app-error"
 import { ITextExtractorGateway } from "@/domain/documents/ports/text-extractor.gateway"
 import { parseTikaHtml } from "@/infrastructure/extraction/tika-html"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 export interface ITikaConfig {
   url: string
   timeoutMs: number
 }
 
+@injectable()
 export class TikaTextExtractorGateway implements ITextExtractorGateway {
-  constructor(private readonly config: ITikaConfig) {}
+  constructor(
+    @inject(INFRA_TOKENS.TikaConfig) private readonly config: ITikaConfig
+  ) {}
 
   async extract(bytes: Uint8Array, mimeType: string) {
     let response: Response

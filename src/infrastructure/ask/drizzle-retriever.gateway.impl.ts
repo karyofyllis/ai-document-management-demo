@@ -5,6 +5,8 @@ import { IRetrieverGateway } from "@/domain/ask/ports/retriever.gateway"
 import { IReaderScope } from "@/domain/documents/entities/document-access.entity"
 import { TDb } from "@/infrastructure/db/client"
 import { readableWhere } from "@/infrastructure/documents/drizzle-document.repository.impl"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 const chunkColumns = {
   chunkId: chunks.id,
@@ -24,8 +26,9 @@ const searchableWhere = (scope: IReaderScope, condition: SQL) =>
     condition
   )
 
+@injectable()
 export class DrizzleRetrieverGateway implements IRetrieverGateway {
-  constructor(private readonly db: TDb) {}
+  constructor(@inject(INFRA_TOKENS.Db) private readonly db: TDb) {}
 
   async vectorSearch(
     scope: IReaderScope,

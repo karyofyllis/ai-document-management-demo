@@ -1,4 +1,5 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { SearchItems } from "@/domain/documents/use-cases/search-items.use-case"
 import { AppError } from "@/core/errors"
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
@@ -20,7 +21,7 @@ export async function GET(
       throw new AppError("BAD_REQUEST", 400, "Search needs 1 to 100 characters")
     }
 
-    const results = await container.searchItems.execute(
+    const results = await resolve(SearchItems).execute(
       actor,
       workspaceId,
       query.data

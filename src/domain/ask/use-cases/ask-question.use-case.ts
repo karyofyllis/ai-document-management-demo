@@ -22,6 +22,8 @@ import { IReaderScope } from "@/domain/documents/entities/document-access.entity
 import { IEmbeddingGateway } from "@/domain/documents/ports/embedding.gateway"
 import { ILlmUsageRepository } from "@/domain/documents/ports/llm-usage.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 export const ASK_QUESTION_MAX_LENGTH = 2000
 
@@ -51,13 +53,20 @@ async function* single(text: string) {
   yield text
 }
 
+@injectable()
 export class AskQuestion {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
+    @inject(TOKENS.EmbeddingGateway)
     private readonly embeddings: IEmbeddingGateway,
+    @inject(TOKENS.RetrieverGateway)
     private readonly retriever: IRetrieverGateway,
+    @inject(TOKENS.ChatModelGateway)
     private readonly chatModel: IChatModelGateway,
+    @inject(TOKENS.LlmUsageRepository)
     private readonly usageRepo: ILlmUsageRepository,
+    @inject(TOKENS.ConversationRepository)
     private readonly conversationRepo: IConversationRepository
   ) {}
 

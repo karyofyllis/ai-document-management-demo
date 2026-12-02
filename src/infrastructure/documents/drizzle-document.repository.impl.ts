@@ -45,6 +45,8 @@ import {
   replaceDocumentAcl,
   TTx,
 } from "@/infrastructure/documents/folder-acl.sql"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 const documentColumns = {
   id: documents.id,
@@ -136,8 +138,9 @@ const canManageSelect = (scope: IReaderScope) =>
 const CHUNK_INSERT_BATCH = 100
 const STUCK_SCAN_LIMIT = 500
 
+@injectable()
 export class DrizzleDocumentRepository implements IDocumentRepository {
-  constructor(private readonly db: TDb) {}
+  constructor(@inject(INFRA_TOKENS.Db) private readonly db: TDb) {}
 
   async findById(workspaceId: string, id: string): Promise<IDocument | null> {
     // A malformed id is just "not found", not a Postgres cast error

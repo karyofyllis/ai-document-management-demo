@@ -8,11 +8,17 @@ import {
 import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
+@injectable()
 export class GetConversation {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
+    @inject(TOKENS.ConversationRepository)
     private readonly repo: IConversationRepository,
+    @inject(TOKENS.DocumentRepository)
     private readonly documentRepo: IDocumentRepository
   ) {}
 

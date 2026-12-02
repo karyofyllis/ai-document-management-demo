@@ -1,4 +1,5 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { InviteMember } from "@/domain/workspaces/use-cases/invite-member.use-case"
 import { env } from "@/core/env"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
@@ -12,7 +13,7 @@ export async function POST(
     const { workspaceId } = await params
     const actor = await requireActor()
     const input = await parseBody(req, InviteMemberSchema)
-    const invitation = await container.inviteMember.execute(
+    const invitation = await resolve(InviteMember).execute(
       actor,
       workspaceId,
       input

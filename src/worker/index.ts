@@ -1,5 +1,8 @@
 import { Queue, Worker } from "bullmq"
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { GenerateThumbnail } from "@/domain/documents/use-cases/generate-thumbnail.use-case"
+import { ProcessDocument } from "@/domain/documents/use-cases/process-document.use-case"
+import { ReconcileDocuments } from "@/domain/documents/use-cases/reconcile-documents.use-case"
 import { env } from "@/core/env"
 import { logger } from "@/core/logger"
 import { pool } from "@/infrastructure/db/client"
@@ -20,14 +23,14 @@ const processWorker = new Worker<IProcessDocumentJob>(
 
     // First and best effort: the preview shows while text is still extracted
     try {
-      const thumbnail = await container.generateThumbnail.execute(job.data)
+      const thumbnail = await resolve(GenerateThumbnail).execute(job.data)
 
       logger.info({ jobId: job.id, thumbnail }, "thumbnail")
     } catch (error) {
       logger.warn({ jobId: job.id, err: error }, "thumbnail failed")
     }
 
-    const outcome = await container.processDocument.execute({
+    const outcome = await resolve(ProcessDocument).execute({
       ...job.data,
       isFinalAttempt,
     })
@@ -63,7 +66,7 @@ await maintenanceQueue.upsertJobScheduler(
 const maintenanceWorker = new Worker(
   MAINTENANCE_QUEUE,
   async () => {
-    const requeued = await container.reconcileDocuments.execute(new Date())
+    const requeued = await resolve(ReconcileDocuments).execute(new Date())
 
     if (requeued.length > 0) {
       logger.warn({ requeued }, "re-enqueued stuck documents")

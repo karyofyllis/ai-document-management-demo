@@ -14,14 +14,17 @@ import {
   IInvitationRepository,
 } from "@/domain/workspaces/ports/invitation.repository"
 import { TDb } from "@/infrastructure/db/client"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 const toInvitableRole = (role: string | null): TInvitableRole =>
   (INVITABLE_ROLES as readonly (string | null)[]).includes(role)
     ? (role as TInvitableRole)
     : "viewer"
 
+@injectable()
 export class DrizzleInvitationRepository implements IInvitationRepository {
-  constructor(private readonly db: TDb) {}
+  constructor(@inject(INFRA_TOKENS.Db) private readonly db: TDb) {}
 
   async create(input: ICreateInvitationInput) {
     const id = crypto.randomUUID()

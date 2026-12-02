@@ -1,5 +1,6 @@
 import { z } from "zod"
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { GetDownloadUrl } from "@/domain/documents/use-cases/get-download-url.use-case"
 import { handleRouteError } from "@/core/http"
 import { requireActor } from "@/core/session"
 
@@ -15,7 +16,7 @@ export async function GET(
     const disposition = DispositionSchema.parse(
       new URL(req.url).searchParams.get("disposition")
     )
-    const url = await container.getDownloadUrl.execute(
+    const url = await resolve(GetDownloadUrl).execute(
       actor,
       workspaceId,
       documentId,

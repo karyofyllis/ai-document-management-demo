@@ -7,12 +7,16 @@ import {
 import { FolderAccess } from "@/domain/documents/lib/folder-access"
 import { IFolderRepository } from "@/domain/documents/ports/folder.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
+@injectable()
 export class RenameFolder {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
-    private readonly folderAccess: FolderAccess,
-    private readonly repo: IFolderRepository
+    @inject(FolderAccess) private readonly folderAccess: FolderAccess,
+    @inject(TOKENS.FolderRepository) private readonly repo: IFolderRepository
   ) {}
 
   async execute(actor: IActor, workspaceId: string, id: string, name: string) {

@@ -6,6 +6,8 @@ import { validateGrants } from "@/domain/documents/lib/validate-grants"
 import { IFolderRepository } from "@/domain/documents/ports/folder.repository"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
 import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 export interface IUpdateFolderSharingRequest {
   visibility: TDocumentVisibility
@@ -13,11 +15,14 @@ export interface IUpdateFolderSharingRequest {
 }
 
 // Stops inheriting and cascades to every inheriting folder and document below
+@injectable()
 export class UpdateFolderSharing {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
-    private readonly folderAccess: FolderAccess,
-    private readonly repo: IFolderRepository,
+    @inject(FolderAccess) private readonly folderAccess: FolderAccess,
+    @inject(TOKENS.FolderRepository) private readonly repo: IFolderRepository,
+    @inject(TOKENS.WorkspaceRepository)
     private readonly workspaceRepo: IWorkspaceRepository
   ) {}
 

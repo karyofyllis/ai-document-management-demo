@@ -5,9 +5,15 @@ import {
   TWorkspaceRole,
 } from "@/domain/workspaces/entities/member.entity"
 import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
+@injectable()
 export class RequireMember {
-  constructor(private readonly repo: IWorkspaceRepository) {}
+  constructor(
+    @inject(TOKENS.WorkspaceRepository)
+    private readonly repo: IWorkspaceRepository
+  ) {}
 
   async execute(
     workspaceId: string,

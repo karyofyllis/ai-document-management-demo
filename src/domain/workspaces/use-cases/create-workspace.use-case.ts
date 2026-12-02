@@ -1,13 +1,19 @@
 import { IActor } from "@/domain/shared/actor"
 import { IWorkspace } from "@/domain/workspaces/entities/workspace.entity"
 import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 export interface ICreateWorkspaceRequest {
   name: string
 }
 
+@injectable()
 export class CreateWorkspace {
-  constructor(private readonly repo: IWorkspaceRepository) {}
+  constructor(
+    @inject(TOKENS.WorkspaceRepository)
+    private readonly repo: IWorkspaceRepository
+  ) {}
 
   async execute(
     actor: IActor,

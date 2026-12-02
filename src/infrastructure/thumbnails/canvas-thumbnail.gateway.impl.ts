@@ -1,6 +1,7 @@
 import { createRequire } from "node:module"
 import path from "node:path"
 import { IThumbnailGateway } from "@/domain/documents/ports/thumbnail.gateway"
+import { injectable } from "@/domain/shared/di"
 
 const THUMBNAIL_WIDTH = 480
 const WEBP_QUALITY = 80
@@ -23,6 +24,7 @@ const standardFontDataUrl = () => {
   return path.join(root, "standard_fonts") + path.sep
 }
 
+@injectable()
 export class CanvasThumbnailGateway implements IThumbnailGateway {
   readonly mimeTypes = SUPPORTED_TYPES
 

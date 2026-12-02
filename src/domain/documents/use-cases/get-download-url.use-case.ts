@@ -6,12 +6,17 @@ import {
   TContentDisposition,
 } from "@/domain/documents/ports/storage.gateway"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
+@injectable()
 export class GetDownloadUrl {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
-    private readonly storage: IStorageGateway
+    @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway
   ) {}
 
   async execute(

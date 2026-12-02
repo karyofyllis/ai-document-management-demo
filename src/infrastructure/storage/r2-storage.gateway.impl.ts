@@ -12,6 +12,8 @@ import {
   IStorageGateway,
   TContentDisposition,
 } from "@/domain/documents/ports/storage.gateway"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 const UPLOAD_URL_TTL_SECONDS = 5 * 60
 const DOWNLOAD_URL_TTL_SECONDS = 60
@@ -34,11 +36,12 @@ const toContentDisposition = (
   return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encoded}`
 }
 
+@injectable()
 export class R2StorageGateway implements IStorageGateway {
   private readonly client: S3Client
   private readonly bucket: string
 
-  constructor(config: IR2Config) {
+  constructor(@inject(INFRA_TOKENS.R2Config) config: IR2Config) {
     this.bucket = config.bucket
     this.client = new S3Client({
       region: "auto",

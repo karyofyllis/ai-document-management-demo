@@ -5,12 +5,18 @@ import { IDocumentQueueGateway } from "@/domain/documents/ports/document-queue.g
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
 import { AllowedDocuments } from "@/domain/documents/use-cases/allowed-documents.use-case"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
+@injectable()
 export class CompleteUpload {
   constructor(
+    @inject(AllowedDocuments)
     private readonly allowedDocuments: AllowedDocuments,
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
-    private readonly storage: IStorageGateway,
+    @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway,
+    @inject(TOKENS.DocumentQueueGateway)
     private readonly queue: IDocumentQueueGateway
   ) {}
 

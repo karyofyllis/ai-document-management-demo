@@ -1,4 +1,6 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { CreateFolder } from "@/domain/documents/use-cases/create-folder.use-case"
+import { ListFolders } from "@/domain/documents/use-cases/list-folders.use-case"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
 import { FolderPresenter } from "@/ui/documents/lib/folder.presenter"
@@ -10,7 +12,7 @@ export async function GET(_req: Request, { params }: TParams) {
   try {
     const { workspaceId } = await params
     const actor = await requireActor()
-    const folders = await container.listFolders.execute(actor, workspaceId)
+    const folders = await resolve(ListFolders).execute(actor, workspaceId)
 
     return Response.json(
       { folders: folders.map(FolderPresenter.toItem) },
@@ -26,7 +28,7 @@ export async function POST(req: Request, { params }: TParams) {
     const { workspaceId } = await params
     const actor = await requireActor()
     const input = await parseBody(req, CreateFolderSchema)
-    const folder = await container.createFolder.execute(
+    const folder = await resolve(CreateFolder).execute(
       actor,
       workspaceId,
       input

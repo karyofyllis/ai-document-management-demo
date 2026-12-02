@@ -25,6 +25,8 @@ import {
   replaceFolderAcl,
   TTx,
 } from "@/infrastructure/documents/folder-acl.sql"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 const folderColumns = {
   id: folders.id,
@@ -108,8 +110,9 @@ const pathOf = async (db: TDb | TTx, workspaceId: string, id: string) => {
   return result.rows.map((r) => r.id)
 }
 
+@injectable()
 export class DrizzleFolderRepository implements IFolderRepository {
-  constructor(private readonly db: TDb) {}
+  constructor(@inject(INFRA_TOKENS.Db) private readonly db: TDb) {}
 
   async findById(workspaceId: string, id: string): Promise<IFolder | null> {
     const [row] = await this.db

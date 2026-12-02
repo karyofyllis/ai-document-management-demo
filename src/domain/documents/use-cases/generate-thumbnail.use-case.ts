@@ -1,6 +1,8 @@
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
 import { IThumbnailGateway } from "@/domain/documents/ports/thumbnail.gateway"
+import { inject, injectable } from "@/domain/shared/di"
+import { TOKENS } from "@/domain/shared/tokens"
 
 export interface IGenerateThumbnailCommand {
   documentId: string
@@ -15,10 +17,13 @@ export const THUMBNAIL_CONTENT_TYPE = "image/webp"
 export const thumbnailKeyOf = (workspaceId: string, documentId: string) =>
   `thumbnails/${workspaceId}/${documentId}.webp`
 
+@injectable()
 export class GenerateThumbnail {
   constructor(
+    @inject(TOKENS.DocumentRepository)
     private readonly repo: IDocumentRepository,
-    private readonly storage: IStorageGateway,
+    @inject(TOKENS.StorageGateway) private readonly storage: IStorageGateway,
+    @inject(TOKENS.ThumbnailGateway)
     private readonly thumbnails: IThumbnailGateway
   ) {}
 

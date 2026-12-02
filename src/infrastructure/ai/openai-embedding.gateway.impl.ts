@@ -2,6 +2,8 @@ import { createOpenAI } from "@ai-sdk/openai"
 import { embedMany, EmbeddingModel } from "ai"
 import { AppError } from "@/domain/shared/app-error"
 import { IEmbeddingGateway } from "@/domain/documents/ports/embedding.gateway"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 const BATCH_SIZE = 100
 
@@ -17,10 +19,14 @@ export interface IOpenAiEmbeddingConfig {
   dimensions: number
 }
 
+@injectable()
 export class OpenAiEmbeddingGateway implements IEmbeddingGateway {
   private readonly model: EmbeddingModel
 
-  constructor(private readonly config: IOpenAiEmbeddingConfig) {
+  constructor(
+    @inject(INFRA_TOKENS.OpenAiEmbeddingConfig)
+    private readonly config: IOpenAiEmbeddingConfig
+  ) {
     this.model = createOpenAI({ apiKey: config.apiKey }).embedding(config.model)
   }
 

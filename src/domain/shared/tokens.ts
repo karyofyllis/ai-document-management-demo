@@ -1,0 +1,39 @@
+import { ServiceIdentifier } from "inversify"
+import { IChatModelGateway } from "@/domain/ask/ports/chat-model.gateway"
+import { IConversationRepository } from "@/domain/ask/ports/conversation.repository"
+import { IRetrieverGateway } from "@/domain/ask/ports/retriever.gateway"
+import { IDocumentQueueGateway } from "@/domain/documents/ports/document-queue.gateway"
+import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
+import { IEmbeddingGateway } from "@/domain/documents/ports/embedding.gateway"
+import { IFolderRepository } from "@/domain/documents/ports/folder.repository"
+import { ILlmUsageRepository } from "@/domain/documents/ports/llm-usage.repository"
+import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
+import { ITextExtractorGateway } from "@/domain/documents/ports/text-extractor.gateway"
+import { IThumbnailGateway } from "@/domain/documents/ports/thumbnail.gateway"
+import { ITokenizer } from "@/domain/documents/ports/tokenizer.gateway"
+import { IInvitationRepository } from "@/domain/workspaces/ports/invitation.repository"
+import { IWorkspaceRepository } from "@/domain/workspaces/ports/workspace.repository"
+
+const token = <T>(name: string): ServiceIdentifier<T> => Symbol.for(name)
+
+// DI keys for ports and settings; use cases are keyed by their class
+export const TOKENS = {
+  ChatModelGateway: token<IChatModelGateway>("ChatModelGateway"),
+  ConversationRepository: token<IConversationRepository>(
+    "ConversationRepository"
+  ),
+  RetrieverGateway: token<IRetrieverGateway>("RetrieverGateway"),
+  DocumentQueueGateway: token<IDocumentQueueGateway>("DocumentQueueGateway"),
+  DocumentRepository: token<IDocumentRepository>("DocumentRepository"),
+  EmbeddingGateway: token<IEmbeddingGateway>("EmbeddingGateway"),
+  FolderRepository: token<IFolderRepository>("FolderRepository"),
+  LlmUsageRepository: token<ILlmUsageRepository>("LlmUsageRepository"),
+  StorageGateway: token<IStorageGateway>("StorageGateway"),
+  TextExtractorGateway: token<ITextExtractorGateway>("TextExtractorGateway"),
+  ThumbnailGateway: token<IThumbnailGateway>("ThumbnailGateway"),
+  Tokenizer: token<ITokenizer>("Tokenizer"),
+  InvitationRepository: token<IInvitationRepository>("InvitationRepository"),
+  WorkspaceRepository: token<IWorkspaceRepository>("WorkspaceRepository"),
+  UploadMaxBytes: token<number>("UploadMaxBytes"),
+  ReconcileStuckAfterMinutes: token<number>("ReconcileStuckAfterMinutes"),
+}

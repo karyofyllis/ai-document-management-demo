@@ -1,4 +1,5 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { ListMembers } from "@/domain/workspaces/use-cases/list-members.use-case"
 import { requirePageMember } from "@/core/session"
 import { hasMinRole } from "@/domain/workspaces/entities/member.entity"
 import { InviteMemberDialog } from "@/ui/workspaces/components/invite-member-dialog"
@@ -12,10 +13,7 @@ export default async function MembersPage({
 }) {
   const { workspaceId } = await params
   const { actor } = await requirePageMember(workspaceId, "viewer")
-  const { me, members } = await container.listMembers.execute(
-    actor,
-    workspaceId
-  )
+  const { me, members } = await resolve(ListMembers).execute(actor, workspaceId)
 
   const rows = members.map((m) => WorkspacePresenter.toMemberRow(m, actor.id))
   const canInvite = hasMinRole(me.role, "admin")

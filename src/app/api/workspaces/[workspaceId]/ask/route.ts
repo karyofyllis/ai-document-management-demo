@@ -1,6 +1,7 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai"
 import { z } from "zod"
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { AskQuestion } from "@/domain/ask/use-cases/ask-question.use-case"
 import { AppError } from "@/core/errors"
 import { handleRouteError, parseBody } from "@/core/http"
 import { logger } from "@/core/logger"
@@ -29,7 +30,7 @@ export async function POST(
     const input = await parseBody(req, AskBodySchema)
 
     // Auth, ACL and retrieval errors still map to a normal HTTP status here
-    const answer = await container.askQuestion.execute(
+    const answer = await resolve(AskQuestion).execute(
       actor,
       workspaceId,
       input,

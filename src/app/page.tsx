@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation"
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { ListMyWorkspaces } from "@/domain/workspaces/use-cases/list-my-workspaces.use-case"
 import { requirePageActor } from "@/core/session"
 
 export default async function HomePage() {
   const actor = await requirePageActor("/")
-  const workspaces = await container.listMyWorkspaces.execute(actor)
+  const workspaces = await resolve(ListMyWorkspaces).execute(actor)
 
   if (workspaces.length === 0) redirect("/onboarding")
 

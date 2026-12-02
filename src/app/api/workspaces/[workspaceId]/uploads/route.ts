@@ -1,4 +1,5 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { RequestUpload } from "@/domain/documents/use-cases/request-upload.use-case"
 import { AppError } from "@/core/errors"
 import { handleRouteError, parseBody } from "@/core/http"
 import { requireActor } from "@/core/session"
@@ -23,8 +24,9 @@ export async function POST(
     }
 
     const input = await parseBody(req, RequestUploadSchema)
-    const { document, upload, deduplicated } =
-      await container.requestUpload.execute(actor, workspaceId, input, key.data)
+    const { document, upload, deduplicated } = await resolve(
+      RequestUpload
+    ).execute(actor, workspaceId, input, key.data)
 
     return Response.json(
       {

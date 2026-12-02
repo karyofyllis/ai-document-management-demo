@@ -1,5 +1,6 @@
 import { SidebarInset, SidebarProvider } from "@/shared/components/ui/sidebar"
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { ListMyWorkspaces } from "@/domain/workspaces/use-cases/list-my-workspaces.use-case"
 import { requirePageMember } from "@/core/session"
 import { AppTopBar } from "@/ui/workspaces/components/app-top-bar"
 import { WorkspaceSidebar } from "@/ui/workspaces/components/workspace-sidebar"
@@ -14,7 +15,7 @@ export default async function WorkspaceLayout({
 }>) {
   const { workspaceId } = await params
   const { actor } = await requirePageMember(workspaceId, "viewer")
-  const workspaces = await container.listMyWorkspaces.execute(actor)
+  const workspaces = await resolve(ListMyWorkspaces).execute(actor)
 
   const workspaceOptions = workspaces.map(WorkspacePresenter.toWorkspaceOption)
 

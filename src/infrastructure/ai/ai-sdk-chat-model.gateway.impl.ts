@@ -7,6 +7,8 @@ import {
   IChatUsage,
 } from "@/domain/ask/ports/chat-model.gateway"
 import { AppError } from "@/domain/shared/app-error"
+import { inject, injectable } from "@/domain/shared/di"
+import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
 // USD per 1M tokens: [input, output]. Unknown models are recorded at 0
 const PRICE_PER_MILLION: Record<string, [number, number]> = {
@@ -27,10 +29,14 @@ export interface IAiSdkChatModelConfig {
   maxOutputTokens: number
 }
 
+@injectable()
 export class AiSdkChatModelGateway implements IChatModelGateway {
   private readonly model: LanguageModel
 
-  constructor(private readonly config: IAiSdkChatModelConfig) {
+  constructor(
+    @inject(INFRA_TOKENS.AiSdkChatModelConfig)
+    private readonly config: IAiSdkChatModelConfig
+  ) {
     this.model =
       config.provider === "anthropic"
         ? createAnthropic({ apiKey: config.anthropicApiKey })(config.model)

@@ -1,4 +1,5 @@
-import { container } from "@/core/container"
+import { resolve } from "@/core/container"
+import { SearchItems } from "@/domain/documents/use-cases/search-items.use-case"
 import { requirePageMember } from "@/core/session"
 import { SearchResultsTable } from "@/ui/documents/components/search-results-table"
 import { SearchPresenter } from "@/ui/documents/lib/search.presenter"
@@ -19,7 +20,7 @@ export default async function SearchPage({
   const results = query.success
     ? SearchPresenter.toResults(
         workspaceId,
-        await container.searchItems.execute(actor, workspaceId, query.data)
+        await resolve(SearchItems).execute(actor, workspaceId, query.data)
       )
     : []
 
