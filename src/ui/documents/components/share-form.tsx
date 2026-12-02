@@ -45,6 +45,7 @@ export interface IShareFormProps {
   sharing: TSharing
   members: TShareMember[]
   onClose: () => void
+  onSaved?: () => void
 }
 
 export function ShareForm({
@@ -52,6 +53,7 @@ export function ShareForm({
   sharing,
   members,
   onClose,
+  onSaved,
 }: IShareFormProps) {
   const updateMutation = useUpdateSharingMutation(
     workspaceId,
@@ -113,6 +115,7 @@ export function ShareForm({
     resetMutation.mutate(undefined, {
       onSuccess: () => {
         toast.success(`Now uses the sharing of ${sharing.parentName}`)
+        onSaved?.()
         onClose()
       },
       onError: (error) => {
@@ -125,6 +128,7 @@ export function ShareForm({
     updateMutation.mutate(data, {
       onSuccess: () => {
         toast.success("Sharing updated")
+        onSaved?.()
         onClose()
       },
       onError: (error) => {

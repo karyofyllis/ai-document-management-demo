@@ -27,6 +27,7 @@ export interface IMoveDialogProps {
   folders: TFolderItem[]
   canAddToRoot: boolean
   onClose: () => void
+  onMoved?: () => void
 }
 
 export function MoveDialog({
@@ -35,6 +36,7 @@ export function MoveDialog({
   folders,
   canAddToRoot,
   onClose,
+  onMoved,
 }: IMoveDialogProps) {
   const inProgress =
     useIsMutating({ mutationKey: moveItemMutationKey(workspaceId) }) > 0
@@ -58,6 +60,7 @@ export function MoveDialog({
             folders={folders}
             canAddToRoot={canAddToRoot}
             onClose={onClose}
+            onMoved={onMoved}
           />
         )}
       </DialogContent>
@@ -71,6 +74,7 @@ interface IMoveFormProps {
   folders: TFolderItem[]
   canAddToRoot: boolean
   onClose: () => void
+  onMoved?: () => void
 }
 
 function MoveForm({
@@ -79,6 +83,7 @@ function MoveForm({
   folders,
   canAddToRoot,
   onClose,
+  onMoved,
 }: IMoveFormProps) {
   const [targetId, setTargetId] = useState<string | null>(item.parentId)
   const moveMutation = useMoveItemMutation(workspaceId)
@@ -100,6 +105,7 @@ function MoveForm({
       {
         onSuccess: () => {
           toast.success("Moved")
+          onMoved?.()
           onClose()
         },
         onError: (error) => {

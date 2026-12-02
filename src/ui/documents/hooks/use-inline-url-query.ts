@@ -23,4 +23,5 @@ export const useInlineUrlQuery = (
     staleTime: SIGNED_URL_STALE_MS,
     // The iframe has already loaded the file; a new URL would reload it
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })

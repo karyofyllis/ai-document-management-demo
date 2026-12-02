@@ -19,12 +19,14 @@ export interface IShareDialogProps {
   workspaceId: string
   target: TShareTarget | null
   onClose: () => void
+  onSaved?: () => void
 }
 
 export function ShareDialog({
   workspaceId,
   target,
   onClose,
+  onSaved,
 }: IShareDialogProps) {
   const sharingQuery = useSharingQuery(workspaceId, target)
   const membersQuery = useMembersQuery(workspaceId, target !== null)
@@ -72,6 +74,7 @@ export function ShareDialog({
             sharing={sharingQuery.data}
             members={membersQuery.data}
             onClose={onClose}
+            onSaved={onSaved}
           />
         )}
       </DialogContent>

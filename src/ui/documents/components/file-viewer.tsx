@@ -79,6 +79,11 @@ export function FileViewer({
     })
   }
 
+  // The document comes from the server: reload it after sharing or moving
+  const handleRefresh = () => {
+    router.refresh()
+  }
+
   const handleShare = () => {
     setShareTarget({ kind: "document", id: document.id, title: document.title })
   }
@@ -223,7 +228,10 @@ export function FileViewer({
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button onClick={handleDownload}>
+                <Button
+                  onClick={handleDownload}
+                  disabled={downloadingId === document.id}
+                >
                   <DownloadSimpleIcon />
                   Download
                 </Button>
@@ -251,16 +259,15 @@ export function FileViewer({
         workspaceId={workspaceId}
         target={shareTarget}
         onClose={() => setShareTarget(null)}
+        onSaved={handleRefresh}
       />
       <MoveDialog
         workspaceId={workspaceId}
         item={moveItem}
         folders={folders}
         canAddToRoot={canMove}
-        onClose={() => {
-          setMoveItem(null)
-          router.refresh()
-        }}
+        onClose={() => setMoveItem(null)}
+        onMoved={handleRefresh}
       />
     </div>
   )
