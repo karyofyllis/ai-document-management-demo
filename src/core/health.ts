@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm"
+import { Redis } from "ioredis"
 import { db } from "@/infrastructure/db/client"
 import { createRedis } from "@/infrastructure/redis/client"
 
@@ -8,12 +9,19 @@ export interface IHealth {
   redis: boolean
 }
 
-const redis = createRedis()
+// Lazy and kept on globalThis: importing this module opens no connection, and dev reloads reuse it
+const globalForHealth = globalThis as { healthRedis?: Redis }
+
+const getRedis = () => {
+  globalForHealth.healthRedis ??= createRedis()
+
+  return globalForHealth.healthRedis
+}
 
 export const checkHealth = async (): Promise<IHealth> => {
   const [dbResult, redisResult] = await Promise.allSettled([
     db.execute(sql`select 1`),
-    redis.ping(),
+    getRedis().ping(),
   ])
 
   const isDbUp = dbResult.status === "fulfilled"

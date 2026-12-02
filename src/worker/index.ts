@@ -12,9 +12,9 @@ import {
   PROCESS_DOCUMENT_QUEUE,
   RECONCILE_DOCUMENTS_JOB,
 } from "@/infrastructure/queue/queues"
-import { createRedis } from "@/infrastructure/redis/client"
+import { createWorkerRedis } from "@/infrastructure/redis/client"
 
-const connection = createRedis()
+const connection = createWorkerRedis()
 
 const processWorker = new Worker<IProcessDocumentJob>(
   PROCESS_DOCUMENT_QUEUE,

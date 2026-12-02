@@ -8,6 +8,7 @@ import {
   PROCESS_DOCUMENT_QUEUE,
 } from "@/infrastructure/queue/queues"
 import { createRedis } from "@/infrastructure/redis/client"
+import { logger } from "@/core/logger"
 import { inject, injectable } from "@/domain/shared/di"
 import { INFRA_TOKENS } from "@/infrastructure/tokens"
 
@@ -24,6 +25,11 @@ export class BullMqDocumentQueueGateway implements IDocumentQueueGateway {
     if (!this.queue) {
       this.queue = new Queue<IProcessDocumentJob>(PROCESS_DOCUMENT_QUEUE, {
         connection: createRedis(),
+      })
+
+      // An "error" event with no listener would crash the process
+      this.queue.on("error", (error) => {
+        logger.error({ err: error }, "document queue connection failed")
       })
     }
 
