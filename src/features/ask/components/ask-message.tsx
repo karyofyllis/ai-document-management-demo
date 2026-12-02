@@ -53,7 +53,7 @@ export function AskMessage({
 
   if (message.role === "user") {
     return (
-      <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm whitespace-pre-wrap text-primary-foreground">
+      <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-2.5 text-sm whitespace-pre-wrap text-accent-foreground">
         {AskPresenter.textOf(message)}
       </div>
     )
@@ -62,7 +62,7 @@ export function AskMessage({
   return (
     <div className="flex gap-3">
       <Avatar size="sm" className="mt-0.5">
-        <AvatarFallback>
+        <AvatarFallback className="bg-primary text-primary-foreground">
           <SparkleIcon weight="fill" />
         </AvatarFallback>
       </Avatar>
@@ -114,32 +114,35 @@ export function AskMessage({
         )}
 
         {!isStreaming && sources.length > 0 && (
-          <div className="flex flex-col gap-1 rounded-lg border p-1">
-            <span className="px-2 pt-1 text-xs font-medium text-muted-foreground">
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               Sources
             </span>
-            {sources.map((c) => (
-              <Button
-                key={c.n}
-                variant="ghost"
-                size="sm"
-                className="justify-start"
-                disabled={!c.available || isOpening(c)}
-                onClick={() => onOpenCitation(c)}
-              >
-                <span className="w-5 text-muted-foreground tabular-nums">
-                  {c.n}
-                </span>
-                {c.available && <FileTextIcon />}
-                {!c.available && <FileXIcon />}
-                <span className="truncate">{c.title}</span>
-                {c.page !== null && (
-                  <Badge variant="secondary" className="ml-auto tabular-nums">
-                    p. {c.page}
-                  </Badge>
-                )}
-              </Button>
-            ))}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {sources.map((c) => (
+                <Button
+                  key={c.n}
+                  variant="outline"
+                  className="h-auto justify-start gap-2.5 rounded-lg bg-card px-3 py-2 text-left"
+                  disabled={!c.available || isOpening(c)}
+                  onClick={() => onOpenCitation(c)}
+                >
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded bg-muted text-xs text-muted-foreground tabular-nums">
+                    {c.n}
+                  </span>
+                  {c.available && (
+                    <FileTextIcon weight="duotone" className="text-file-doc" />
+                  )}
+                  {!c.available && <FileXIcon />}
+                  <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                  {c.page !== null && (
+                    <Badge variant="secondary" className="tabular-nums">
+                      p. {c.page}
+                    </Badge>
+                  )}
+                </Button>
+              ))}
+            </div>
           </div>
         )}
 

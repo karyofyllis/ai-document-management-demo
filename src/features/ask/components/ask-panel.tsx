@@ -3,8 +3,8 @@
 import {
   ArrowClockwiseIcon,
   ArrowUpIcon,
-  ChatCircleTextIcon,
   NotePencilIcon,
+  SparkleIcon,
   StopIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
@@ -14,6 +14,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -33,6 +34,12 @@ import { useAskChat } from "@/features/ask/hooks/use-ask-chat"
 import { useOpenCitationMutation } from "@/features/ask/hooks/use-open-citation-mutation"
 
 const MAX_QUESTION_LENGTH = 2000
+
+const EXAMPLE_QUESTIONS = [
+  "Summarize the most recent contract",
+  "What are the payment terms?",
+  "Which documents mention personal data?",
+]
 const STICK_TO_BOTTOM_PX = 80
 
 // ScrollArea does not expose its viewport, so find it from inside
@@ -53,6 +60,7 @@ export function AskPanel({
   const router = useRouter()
   const [question, setQuestion] = useState("")
   const endRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const isPinnedRef = useRef(true)
   const { messages, inProgress, errorMessage, ask, retry, stop } = useAskChat(
     workspaceId,
@@ -93,6 +101,11 @@ export function AskPanel({
 
     e.preventDefault()
     e.currentTarget.form?.requestSubmit()
+  }
+
+  const handleExample = (example: string) => {
+    setQuestion(example)
+    textareaRef.current?.focus()
   }
 
   const handleNewChat = () => {
@@ -136,16 +149,34 @@ export function AskPanel({
       <ScrollArea className="min-h-0 flex-1">
         {!hasMessages && (
           <Empty className="h-full">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ChatCircleTextIcon />
+            <EmptyHeader className="max-w-md">
+              <EmptyMedia
+                variant="icon"
+                className="size-12 rounded-xl bg-primary text-primary-foreground"
+              >
+                <SparkleIcon weight="fill" className="size-6" />
               </EmptyMedia>
-              <EmptyTitle>Ask your documents</EmptyTitle>
+              <EmptyTitle className="text-xl">
+                Ask anything about your documents
+              </EmptyTitle>
               <EmptyDescription>
                 Answers use only the documents you can access, with numbered
                 sources you can open.
               </EmptyDescription>
             </EmptyHeader>
+            <EmptyContent className="max-w-xl flex-row flex-wrap justify-center">
+              {EXAMPLE_QUESTIONS.map((example) => (
+                <Button
+                  key={example}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => handleExample(example)}
+                >
+                  {example}
+                </Button>
+              ))}
+            </EmptyContent>
           </Empty>
         )}
 
@@ -185,8 +216,9 @@ export function AskPanel({
       </ScrollArea>
 
       <form className="mx-auto w-full max-w-3xl" onSubmit={handleSubmit}>
-        <InputGroup>
+        <InputGroup className="rounded-2xl bg-card shadow-lg has-[textarea:focus-visible]:shadow-xl">
           <InputGroupTextarea
+            ref={textareaRef}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={handleKeyDown}
