@@ -17,12 +17,14 @@ export interface IDeleteFolderDialogProps {
   workspaceId: string
   folder: TFolderItem | null
   onClose: () => void
+  onDeleted?: (folder: TFolderItem) => void
 }
 
 export function DeleteFolderDialog({
   workspaceId,
   folder,
   onClose,
+  onDeleted,
 }: IDeleteFolderDialogProps) {
   const deleteMutation = useDeleteFolderMutation(workspaceId)
 
@@ -38,6 +40,7 @@ export function DeleteFolderDialog({
     deleteMutation.mutate(folder.id, {
       onSuccess: () => {
         toast.success("Folder deleted")
+        onDeleted?.(folder)
         onClose()
       },
       onError: (error) => {

@@ -150,6 +150,13 @@ export function DocumentsBrowser({
     })
   }
 
+  // Deleted the folder on screen: its page is gone, go up to the parent
+  const handleFolderDeleted = (folder: TFolderItem) => {
+    if (folder.id !== folderId) return
+
+    router.replace(crumbs.at(-2)?.href ?? `/w/${workspaceId}`)
+  }
+
   const handleRename = (folder: TFolderItem) => {
     setNameMode({ type: "rename", folderId: folder.id, name: folder.name })
   }
@@ -362,6 +369,7 @@ export function DocumentsBrowser({
         workspaceId={workspaceId}
         folder={deletingFolder}
         onClose={() => setDeletingFolder(null)}
+        onDeleted={handleFolderDeleted}
       />
     </div>
   )
