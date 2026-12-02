@@ -64,6 +64,8 @@ services:
       REDIS_URL: redis://redis:6379
       TIKA_URL: http://tika:9998
     command: ["bun", "run", "worker"]
+    # The worker gives active jobs 25s to finish on SIGTERM
+    stop_grace_period: 30s
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

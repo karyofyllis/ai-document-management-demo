@@ -83,16 +83,43 @@ maintenanceWorker.on("failed", (_, error) => {
   logger.error({ err: error }, "reconciliation failed")
 })
 
-const shutdown = async (signal: string) => {
-  logger.info({ signal }, "worker shutting down")
+// Docker sends SIGKILL after stop_grace_period: give up on slow jobs before that
+const SHUTDOWN_TIMEOUT_MS = 25_000
 
+const closeAll = async () => {
   await Promise.all([processWorker.close(), maintenanceWorker.close()])
   await maintenanceQueue.close()
   await connection.quit()
   await pool.end()
+}
 
-  process.exit(0)
+let isShuttingDown = false
+
+const shutdown = async (signal: string) => {
+  if (isShuttingDown) return
+  isShuttingDown = true
+
+  logger.info({ signal }, "worker shutting down")
+
+  const timeout = new Promise<void>((resolve) => {
+    setTimeout(() => {
+      logger.warn("worker shutdown timed out; active jobs will be retried")
+      resolve()
+    }, SHUTDOWN_TIMEOUT_MS).unref()
+  })
+
+  try {
+    await Promise.race([closeAll(), timeout])
+  } catch (error) {
+    logger.error({ err: error }, "worker shutdown failed")
+  } finally {
+    process.exit(0)
+  }
 }
 
 process.on("SIGINT", () => void shutdown("SIGINT"))
 process.on("SIGTERM", () => void shutdown("SIGTERM"))
+
+process.on("unhandledRejection", (error) => {
+  logger.error({ err: error }, "unhandled rejection")
+})
