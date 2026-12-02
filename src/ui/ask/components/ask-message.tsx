@@ -7,7 +7,7 @@ import {
   FileXIcon,
   SparkleIcon,
 } from "@phosphor-icons/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar"
 import { Badge } from "@/shared/components/ui/badge"
@@ -45,11 +45,19 @@ export function AskMessage({
     try {
       await navigator.clipboard.writeText(AskPresenter.textOf(message))
       setIsCopied(true)
-      setTimeout(() => setIsCopied(false), 2000)
     } catch {
       toast.error("Could not copy the answer")
     }
   }
+
+  // One timer per copied state, cleared on unmount
+  useEffect(() => {
+    if (!isCopied) return
+
+    const timeout = setTimeout(() => setIsCopied(false), 2000)
+
+    return () => clearTimeout(timeout)
+  }, [isCopied])
 
   if (message.role === "user") {
     return (
