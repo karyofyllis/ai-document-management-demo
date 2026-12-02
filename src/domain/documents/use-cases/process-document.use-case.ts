@@ -1,6 +1,10 @@
 import { AppError } from "@/domain/shared/app-error"
 import { chunkText } from "@/domain/documents/chunking/chunk-text"
-import { IEmbeddingGateway } from "@/domain/documents/ports/embedding.gateway"
+import {
+  EmbeddingFailedError,
+  IEmbeddingGateway,
+  IEmbeddingUsage,
+} from "@/domain/documents/ports/embedding.gateway"
 import { ILlmUsageRepository } from "@/domain/documents/ports/llm-usage.repository"
 import { IDocumentRepository } from "@/domain/documents/ports/document.repository"
 import { IStorageGateway } from "@/domain/documents/ports/storage.gateway"
@@ -62,18 +66,10 @@ export class ProcessDocument {
 
       await this.repo.startStep(workspaceId, documentId, "embedding")
 
-      const result = await this.embeddings.embed(drafts.map((d) => d.content))
-
-      await this.usage.record({
+      const result = await this.embed(
         workspaceId,
-        userId: null,
-        kind: "embed",
-        model: result.model,
-        inputTokens: result.inputTokens,
-        outputTokens: 0,
-        costUsd: result.costUsd,
-        latencyMs: result.latencyMs,
-      })
+        drafts.map((d) => d.content)
+      )
 
       const chunks = drafts.map((d, index) => ({
         ...d,
@@ -95,6 +91,33 @@ export class ProcessDocument {
         )
       }
 
+      throw error
+    }
+  }
+
+  // Records usage even when a later batch fails: the earlier ones were billed
+  private async embed(workspaceId: string, texts: string[]) {
+    const recordUsage = async (usage: IEmbeddingUsage) => {
+      await this.usage.record({
+        workspaceId,
+        userId: null,
+        kind: "embed",
+        model: usage.model,
+        inputTokens: usage.inputTokens,
+        outputTokens: 0,
+        costUsd: usage.costUsd,
+        latencyMs: usage.latencyMs,
+      })
+    }
+
+    try {
+      const result = await this.embeddings.embed(texts)
+
+      await recordUsage(result)
+
+      return result
+    } catch (error) {
+      if (error instanceof EmbeddingFailedError) await recordUsage(error.usage)
       throw error
     }
   }

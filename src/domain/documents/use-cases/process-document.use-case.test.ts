@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { AppError } from "@/domain/shared/app-error"
+import { EmbeddingFailedError } from "@/domain/documents/ports/embedding.gateway"
 import {
   FakeDocumentRepository,
   FakeEmbeddingGateway,
@@ -135,6 +136,22 @@ describe("ProcessDocument", () => {
 
     expect(repo.documents[0].status).toBe("embedding")
     expect(repo.chunks.has("doc-1")).toBe(false)
+  })
+
+  it("records the usage of batches embedded before a failure", async () => {
+    embeddings.error = new EmbeddingFailedError(
+      {
+        model: "fake-embedding",
+        inputTokens: 300,
+        costUsd: 0.01,
+        latencyMs: 9,
+      },
+      { cause: new Error("socket hang up") }
+    )
+
+    await expect(useCase.execute(command)).rejects.toThrow()
+
+    expect(usage.rows).toMatchObject([{ kind: "embed", inputTokens: 300 }])
   })
 
   it("marks the document failed on the final attempt", async () => {
